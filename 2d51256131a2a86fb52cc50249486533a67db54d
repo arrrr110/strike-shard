@@ -1,0 +1,107 @@
+design/10-turn/DESIGN.md
+  8eb9b4d6f01feb11 3,7-12,259,379,381,390-394,446,448,1053,1056-1057,1059,1144-1145,1188
+design/20-character/PRD.md
+  8eb9b4d6f01feb11 3-4,6-19,25-26,32-33,48,64-68,70,72,78,80,85,135-137,143-145,149,154-156,158-165,170-173,195-198,256,259,261-262,265-267,280-295,322-324,326,329-331,336,345-346,362
+design/35-skill/PRD.md
+  8eb9b4d6f01feb11 3,8-14,82,90,92-93,95,97-111,113,116,118-120,122-124,130-131,135,146-149,162,164-165,336,338-339,343,345,350-356,360,370-371,407
+design/35-skill/DESIGN.md
+  8eb9b4d6f01feb11 3,6-10,22-23,181,183,185-190,442
+design/README.md
+  8eb9b4d6f01feb11 4,11-14,23-24
+design/TODO.md
+  8eb9b4d6f01feb11 72-73,101-115
+design/10-turn/PRD.md
+  8eb9b4d6f01feb11 4-15,28,37-38,202,219-226,235,242-243,245,251,266,269-270,273-285,294-295,363,408-411,435,469,485-490,542,550,552,557,572,574,576-580,587-593,595-596,639
+design/00-overview/glossary.md
+  8eb9b4d6f01feb11 3,32,35,39-40,44-46,69-70,83,92-103,118-119,122-123,125-127
+design/50-presentation/board-and-numbers.md
+  8eb9b4d6f01feb11 48
+design/90-todo/character-mounted-skills.md
+  8eb9b4d6f01feb11 41
+design/30-card/PRD.md
+  8eb9b4d6f01feb11 3-4,9,11-36,49,54-55,59-61,63,65-69,71-72,74-97,101,103-108,111-129
+design/20-character/PLAN.md
+  8eb9b4d6f01feb11 209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "2d51256131a2a86fb52cc50249486533a67db54d",
+  "prompts": {
+    "8eb9b4d6f01feb11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d555dc8-2ee0-4e0e-bd2a-4676509ebb8a",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 430,
+      "total_deletions": 244,
+      "accepted_lines": 430,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/35-skill/PRD.md": {
+          "additions": 62,
+          "deletions": 52,
+          "accepted_lines": 62
+        },
+        "design/TODO.md": {
+          "additions": 17,
+          "deletions": 1,
+          "accepted_lines": 17
+        },
+        "design/30-card/PRD.md": {
+          "additions": 96,
+          "deletions": 26,
+          "accepted_lines": 96
+        },
+        "design/20-character/PRD.md": {
+          "additions": 91,
+          "deletions": 62,
+          "accepted_lines": 91
+        },
+        "design/90-todo/character-mounted-skills.md": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "design/10-turn/DESIGN.md": {
+          "additions": 25,
+          "deletions": 15,
+          "accepted_lines": 25
+        },
+        "design/50-presentation/board-and-numbers.md": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "design/10-turn/PRD.md": {
+          "additions": 81,
+          "deletions": 50,
+          "accepted_lines": 81
+        },
+        "design/20-character/PLAN.md": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "design/35-skill/DESIGN.md": {
+          "additions": 18,
+          "deletions": 11,
+          "accepted_lines": 18
+        },
+        "design/README.md": {
+          "additions": 7,
+          "deletions": 6,
+          "accepted_lines": 7
+        },
+        "design/00-overview/glossary.md": {
+          "additions": 30,
+          "deletions": 18,
+          "accepted_lines": 30
+        }
+      }
+    }
+  }
+}
