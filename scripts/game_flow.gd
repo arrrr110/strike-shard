@@ -645,14 +645,14 @@ func _apply_damage_to(defender: RigidBody2D, amount: int) -> int:
 	return absorbed
 
 
-## attacker 打 defender 一次。伤害 = 攻击方 atk × 倍率（倍率目前恒为 1，克制已屏蔽）。
+## attacker 打 defender 一次。伤害 = 攻击方 atk（类型克制已彻底删除，2026-12-14）。
 ##
 ## ⚠️ **这里只管数值，不碰表现**。返回**实际打出的伤害量**，由调用方决定怎么表现
 ## （抖动档位）；动画由调用方按"谁是行动角色"决定（见 `_resolve_collision`）。
 ## 曾经把 `play_attack/play_be_hit` 写在这里，结果：它在同一帧被调用两次，
 ## 后一次把前一次覆盖掉 —— 攻击方播了 be_hit、被撞的播了 attack，完全反了。
 func _exchange(attacker: RigidBody2D, defender: RigidBody2D) -> int:
-	var dmg := int(round(float(attacker.atk) * attacker.damage_multiplier_against(defender)))
+	var dmg: int = attacker.atk
 	if dmg <= 0:
 		return 0
 	_apply_damage_to(defender, dmg)

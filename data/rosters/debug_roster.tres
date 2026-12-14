@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="RosterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/roster_def.gd" id="1_7povq"]
+
+[resource]
+script = ExtResource("1_7povq")
+player_ids = Array[StringName]([&"guardian", &"duelist", &"caster"])
+enemy_ids = Array[StringName]([&"support", &"guardian", &"duelist"])

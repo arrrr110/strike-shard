@@ -12,8 +12,6 @@ extends Node2D
 ## 属于美术与布局工作，由用户在编辑器里做 —— 那时把这个节点删掉即可。
 
 const PIECE_GROUP := &"pieces"
-## 与 player.gd 的 RoleType 同序：NONE / PROTECTOR / FIGHTER / CASTER
-const TYPE_NAMES := ["无属性", "护卫", "斗士", "施法者"]
 
 ## 字号
 @export var font_size: int = 16
@@ -132,10 +130,15 @@ func _draw_piece_hp() -> void:
 		var pos: Vector2 = piece.global_position + piece_label_offset
 		# 第一行：类型 + 攻击力。颜色**跟着血量走**（用户要求"和血量一致"），
 		# 所以 0 血时两行一起变红，低血时一起变黄。
-		var tag := "%s %d" % [TYPE_NAMES[piece.role_type], piece.atk]
+		var tag := "ATK %d" % piece.atk
 		_draw_centered(tag, pos - Vector2(0.0, font_size + 2.0), color)
 		# 第二行：血量
 		_draw_centered(label, pos, color)
+		# M1 调试辅助：有 CharacterDef 时在头顶多画一行名字（最终 UI 会替换）。
+		if piece.get("character_def") != null and piece.has_method(&"character_name"):
+			var cname := String(piece.call(&"character_name"))
+			if cname != "":
+				_draw_centered(cname, pos - Vector2(0.0, (font_size + 2.0) * 2.0), color)
 
 
 ## 以 x 为中心画一行字

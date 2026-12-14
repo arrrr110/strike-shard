@@ -1,19 +1,21 @@
 # 角色机制 技术方案
 
-> 模块：`20-character` ｜ 状态：编写中 ｜ 创建/最近修订：2026-11-12
+> 模块：`20-character` ｜ 状态：编写中 ｜ 创建/最近修订：2026-12-14
 > 需求见 [PRD.md](PRD.md) ｜ 本阶段计划见 [PLAN.md](PLAN.md)
 > 技能接入见 [35-skill/DESIGN](../35-skill/DESIGN.md)
 >
-> **代码状态：本文的 `CharacterDef` / `CharacterPool` / `RosterDef` / `BattleSetup`
-> 全部【未实现】。** 现有代码只有 `scripts/player.gd` 的棋子属性与 `main.tscn` 里
-> 写死的六枚实例。本文描述的是目标形态，不是现状。
+> **代码状态（2026-12-14）**：M1a 已落地 `CharacterDef` / `CharacterPool` / `RosterDef` /
+> `BattleSetup`、4 份占位角色 `.tres`、调试 `RosterDef`、`slot_index` 装载与 `character_probe`。
+> **本文的完整形象字段（walk bob/effects）与特性执行仍未实现**；构筑页面、正式美术是后续切片。
+> 数据契约以实际脚本为准，本文保留设计论证。
 
 ## 0. 结论先说
 
 现有架构 **能承载“基础属性”，不能承载“角色差异化”**：
 
 - `scripts/player.gd` 事实上已经是**棋子行为基类**：玩家与敌人共用同一个脚本，
-  `atk` / `max_hp` / `zoc_radius` / `role_type` / `kind` / `owner_id` 都在它身上。
+  `atk` / `max_hp` / `kind` / `owner_id` 都在它身上（ZOC 半径是运行时元规则值；
+  `role_type` 已删除）。
   所以“基础属性抽象到父类”这件事，**已经做了一半**，缺的是内容层与装载层。
 - 但“角色是谁”目前等于“场景里的哪个实例”：
   形象是 `player.tscn` 里的一套 SpriteFrames 全盘共用；阵容是 `main.tscn` 里
@@ -37,7 +39,7 @@ CharacterDef（这个角色是什么）
 | 事实 | 位置 | 对差异化的影响 |
 | --- | --- | --- |
 | 六枚棋子共用 `player.gd`；`mob.tscn` 也挂同一脚本，只覆盖 `owner_id = 1` | [player.gd](../../scripts/player.gd)、[mob.tscn](../../sences/mob.tscn) | 共享行为已经统一；缺的是“角色内容” |
-| 基础属性是导出变量：`atk=10`、`max_hp=70`、`zoc_radius=60`、`role_type`、`kind` | [player.gd:13-45](../../scripts/player.gd#L13-L45) | 可以逐实例覆盖，但**没有集中定义**，也没有角色 id |
+| 基础属性是导出变量：`atk=10`、`max_hp=70`、`zoc_radius=60`、`role_type`、`kind`（**2026-11-12 现状；随后 role_type 已删除、zoc_radius 改为全局元规则**） | [player.gd:13-45](../../scripts/player.gd#L13-L45) | 可以逐实例覆盖，但**没有集中定义**，也没有角色 id |
 | 形象写死在 `player.tscn` 的 `SpriteFrames`；三枚玩家棋子共用同一套动画 | [player.tscn:159-306](../../sences/player.tscn#L159-L306) | 四个角色不能有不同的静态图/攻击图 |
 | `mob.tscn` 只带一张静态贴图，缺 `idle/walk/attack/be_hit/zoc` 五个动画 | [mob.tscn:12-38](../../sences/mob.tscn#L12-L38) | 敌方角色也无法差异化；运行时会刷“缺动画”警告 |
 | 双方各三枚棋子写死在主场景里 | [main.tscn:94-114](../../sences/main.tscn#L94-L114) | “从 4 个里选 3 个”无处表达 |
@@ -87,6 +89,12 @@ CharacterDef（这个角色是什么）
 
 ### 3.1 `CharacterDef`（角色定义）
 
+> **M1a 已落地的基础字段**：`id` / `display_name` / `description` / `atk` /
+> `max_hp` / `card_index` / `sprite_frames` / `portrait` / `visual_scale` /
+> `visual_offset` / `visual_rotation_deg` / `flip_to_facing` / `attack_hold_sec` /
+> `hit_hold_sec` / `zoc_hold_sec` / `innate_trait_ids`。
+> **`role_type` 与 `zoc_radius` 已移除**（2026-12-14）；`walk_bob_*` / 打击特效/音效等字段留到切片 C。
+
 不可变内容，一份 `.tres` 对应一个角色。建议落点：`scripts/character/character_def.gd`。
 
 ```gdscript
@@ -100,13 +108,9 @@ extends Resource
 @export_multiline var description: String = ""
 
 @export_group("基础属性")
-## 枚举的单一出处：player.gd 的 role_type 改为引用 CharacterDef.RoleType。
-## 同序：NONE / PROTECTOR / FIGHTER / CASTER，与现有 .tscn 的整数值兼容。
-enum RoleType { NONE, PROTECTOR, FIGHTER, CASTER }
-@export var role_type: RoleType = RoleType.FIGHTER
+## 只保留 atk / max_hp 做基础差异化；ZOC 半径是全局元规则，role_type 已删除。
 @export var atk: int = 10
 @export var max_hp: int = 70
-@export var zoc_radius: float = 60.0
 ## 内容层定序键；当前未接入技能系统，先留字段
 @export var card_index: int = 0
 
@@ -143,9 +147,9 @@ enum RoleType { NONE, PROTECTOR, FIGHTER, CASTER }
 @export var innate_trait_ids: Array[StringName] = []
 ```
 
-**枚举归属**：`RoleType` 上移到 `CharacterDef`，`player.gd` 删掉自己那份、改为引用
-`CharacterDef.RoleType`——否则“护卫/斗士/施法者”会有两个同序枚举，改一个漏一个。
-`Kind`（角色/召唤物）留在棋子层：它描述的是物理实体的寿命，不是角色内容。
+**角色类型与循环克制已彻底删除（2026-12-14）**：`CharacterDef` 不再有 `role_type`，
+`player.gd` 不再有 `damage_multiplier_against()`；`Kind`（角色/召唤物）留在棋子层。
+ZOC 半径不在 `CharacterDef`，由全局元规则统一；武器/单体技能可临时改并带重置计数器。
 
 **形象字段先平铺**：当前只有一套外貌，平铺在 `CharacterDef` 里最省事。
 如果以后要支持多套皮肤/换装，再抽成 `CharacterVisual` 子资源；
@@ -207,8 +211,10 @@ extends Resource
 - 每边**恰好 3 个**；id 必须能在池子里找到；同一边**不允许重复**。
 - **数组顺序 = 槽位顺序**：`player_ids[i]` 贴到 `slot_index == i` 的我方棋子；
   敌方同理。构筑页的拖拽顺序直接对应开局站位。
+- **M1a 的 slot 映射**：当前 `main.tscn` 按每个归属方的**画面 x 从左到右**编号 0/1/2；
+  正式“左中右”以谁为参照（玩家视角 / 归属方视角）留给构筑页定义。
 - 当前调试用 `data/rosters/debug_roster.tres` 固定选 3 个；第 4 个在池子里但不登场。
-- 构筑页未开发，**`RosterDef` 就是它将来要写的数据**；不需要另造一套存档格式。
+  **M1a 已落地**；构筑页未开发，`RosterDef` 就是它将来要写的数据。
 - 技能生成的临时角色**不进** `RosterDef`。`RosterDef` 只定义开局三枚；
   临时角色走召唤物/技能的生成路径（本阶段不做，见 PRD「召唤物」）。
 
@@ -252,7 +258,7 @@ extends Resource
 场景实例化
   → 各棋子 _ready()：登记 pieces 组、存 home_position、hp=max_hp
   → BattleSetup._ready()：读池子/阵容、校验、逐槽 apply_character_def()
-       ├─ 写 atk / max_hp / zoc_radius / role_type / 形象 / 表现
+       ├─ 写 atk / max_hp / 形象 / 表现（ZOC 半径不走 CharacterDef；role_type 已删除）
        ├─ **重新采样基础属性**（或让 reset_to_home 直接从 def 取）
        └─ 强制下一帧重播 idle
   → GameFlow._ready()：扫描 pieces 组、进入 TURN_START
@@ -260,8 +266,9 @@ extends Resource
 
 `apply_character_def(def)` 必须做四件事：
 
-1. **应用基础属性**：`atk` / `max_hp` / `zoc_radius` / `role_type`，并令 `hp = max_hp`
-   （否则初始血量会停在旧 `max_hp`）。同时刷新 `home_atk` / `home_max_hp` 之类兜底值。
+1. **应用基础属性**：`atk` / `max_hp`，并令 `hp = max_hp`
+   （否则初始血量会停在旧 `max_hp`）。同时刷新 `home_atk` 兜底值。
+   ZOC 半径是全局元规则（运行时 `home_zoc_radius` 复位），不从 CharacterDef 取；`role_type` 已删除。
 2. **应用形象**：`sprite_frames` / `visual_scale` / `visual_offset` / `visual_rotation_deg` /
    `flip_to_facing` / `walk_bob_px` / `walk_bob_hz`。**`sprite_frames` 为空时整组形象字段都不覆盖场景默认**——切片 B 先只验证数据层，
    形象字段可以留空；切片 C 才要求每个角色都有完整视觉定义。
@@ -405,7 +412,7 @@ extends Resource
 | --- | --- | --- |
 | `10-turn` | **不改** | 阶段机不关心角色身份；棋子仍从 `pieces` 组进出 |
 | `turn_controller` | **不改** | 选择按 `owner_id` 过滤；角色差异不影响归属 |
-| `game_flow` 碰撞/ZOC | **不改** | 只读 `piece.atk` / `hp` / `zoc_radius`；数值来自定义 |
+| `game_flow` 碰撞/ZOC | **不改** | 只读 `piece.atk` / `hp` / `zoc_radius`；atk/hp 来自 CharacterDef，ZOC 来自全局元规则（可被临时效果改） |
 | `enemy_bot` | **不改** | 读 `hp` / 位置 / `max_charge`；属性差异自然影响决策。若将来逐角色改物理常量，要重算“满蓄力一定够得着” |
 | `30-card` | **预留 join key** | 卡组按 `CharacterDef.id` 绑定；本阶段不建 `card_pool_ids`，等 30-card 定稿再定形状 |
 | `35-skill` | **只加来源标记** | 固有特性以 `origin = innate` 挂载；不是第二套系统 |
@@ -416,7 +423,7 @@ extends Resource
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
 | 定义贴在开局快照之后 | 高：重置退回旧属性 | 贴定义时重采样；或 `reset_to_home` 从 def 取基础属性；探针断言 |
-| 属性有两个真相（场景覆盖 + 定义） | 高：改定义不生效 | 切片 B 起把 `main.tscn` 里的 `atk/max_hp/zoc_radius/role_type` 覆盖删掉；探针断言 `piece.atk == def.atk` |
+| 属性有两个真相（场景覆盖 + 定义） | 高：改定义不生效 | 切片 B 起把 `main.tscn` 里的 `atk/max_hp` 覆盖删掉；探针断言 `piece.atk == def.atk`。ZOC/role_type 已不是角色属性 |
 | 静态图角色缺动画名 | 中：表现停在上一帧、时长异常 | 五动画名强制齐全 + `_play_anim` 回退 idle；探针检查 `has_animation` |
 | 视觉偏移被 `_update_sprite_tilt` 覆盖 | 中：角色偏移每帧被抹掉 | 改 `sprite_base_position/rotation`，不要只改当前值 |
 | `modulate` 被 aura shader 吃掉 | 中：受击闪白不生效 | 用 shader `flash` uniform 或独立特效节点 |

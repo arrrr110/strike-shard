@@ -7,16 +7,13 @@ extends CanvasLayer
 ##
 ## 能做的事：
 ##   · 查看阶段 / 归属方血量 / 待结算 / ZOC 目标与覆盖数
-##   · 改选中棋子的 HP / atk / zoc_radius / role_type
+##   · 改调试对象的 HP / atk / zoc_radius（ZOC 基础是全局元规则，临时改只用于测效果）
 ##   · 给归属方加待结算伤害、强制阶段、重置
 ##   · 切换「显示覆盖数」与「碰撞暂停」A/B
 ##
 ## 不碰正常玩法路径：所有写操作都走 GameFlow 的 debug_* 接口或棋子导出属性。
 
 const PIECES_GROUP := &"pieces"
-## 与 player.gd 的 RoleType 同序：NONE / PROTECTOR / FIGHTER / CASTER
-const ROLE_IDS := [1, 2, 3, 0]
-const ROLE_NAMES := ["护卫", "斗士", "施法者", "无属性"]
 const PHASE_NAMES := ["TURN_START", "PLAYER_TURN", "MOTION", "TURN_END", "ENEMY_TURN"]
 
 var _flow: Node = null
@@ -28,7 +25,6 @@ var _piece_picker: OptionButton = null
 var _hp_spin: SpinBox = null
 var _atk_spin: SpinBox = null
 var _zoc_spin: SpinBox = null
-var _role_picker: OptionButton = null
 var _pending_label: Label = null
 var _collision_toggle: CheckButton = null
 var _cover_toggle: CheckButton = null
@@ -132,13 +128,6 @@ func _build_ui() -> void:
 	_zoc_spin.value_changed.connect(_on_zoc_changed)
 	grid.add_child(_zoc_spin)
 
-	grid.add_child(_label("角色类型"))
-	_role_picker = OptionButton.new()
-	for i in ROLE_IDS.size():
-		_role_picker.add_item(ROLE_NAMES[i], ROLE_IDS[i])
-	_role_picker.item_selected.connect(_on_role_selected)
-	grid.add_child(_role_picker)
-
 	var piece_buttons := HBoxContainer.new()
 	piece_buttons.add_child(_button("0 血", _on_zero_pressed))
 	piece_buttons.add_child(_button("回满", _on_heal_pressed))
@@ -202,7 +191,10 @@ func _refresh_piece_list() -> void:
 			continue
 		_pieces.append(p)
 		var side := "我" if p.owner_id == 0 else "敌"
-		_piece_picker.add_item("%s  [%s]" % [p.name, side])
+		var label := String(p.name)
+		if p.has_method(&"character_name"):
+			label = String(p.call(&"character_name"))
+		_piece_picker.add_item("%s  [%s]" % [label, side])
 
 	var keep: RigidBody2D = null
 	if _selected != null and is_instance_valid(_selected) and _pieces.has(_selected):
@@ -239,9 +231,6 @@ func _sync_piece_controls(force: bool) -> void:
 	_atk_spin.set_value_no_signal(float(_selected.atk))
 	_zoc_spin.max_value = 200.0
 	_zoc_spin.set_value_no_signal(_selected.zoc_radius)
-	var role_idx := ROLE_IDS.find(int(_selected.role_type))
-	if role_idx >= 0:
-		_role_picker.select(role_idx)
 	_syncing = false
 
 
@@ -254,6 +243,8 @@ func _refresh_status() -> void:
 	var sel_name := "—"
 	if _selected != null and is_instance_valid(_selected):
 		sel_name = String(_selected.name)
+		if _selected.has_method(&"character_name"):
+			sel_name = String(_selected.call(&"character_name"))
 
 	var lines := PackedStringArray()
 	lines.append("阶段 %s" % phase_name)
@@ -292,13 +283,6 @@ func _on_zoc_changed(value: float) -> void:
 	if _syncing or _selected == null or not is_instance_valid(_selected):
 		return
 	_selected.zoc_radius = value
-
-
-func _on_role_selected(index: int) -> void:
-	if _syncing or _selected == null or not is_instance_valid(_selected):
-		return
-	var role_id := int(_role_picker.get_item_id(index))
-	_selected.role_type = role_id
 
 
 func _on_zero_pressed() -> void:

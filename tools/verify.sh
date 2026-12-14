@@ -2,7 +2,7 @@
 #
 # StrikeShard 机制验证入口。
 #
-#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则（几秒）
+#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则 + 角色装载（几秒）
 #   bash tools/verify.sh --energy     # 冻结/动能 A/B 测量（慢，约 20 秒）
 #   bash tools/verify.sh --all        # 默认回归 + 能量 A/B
 #   bash tools/verify.sh --fresh      # 丢掉临时副本重新导入（新加了美术资源后才需要）
@@ -22,13 +22,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 _TMP="${TMPDIR:-/tmp}"
 WORK="${STRIKESHARD_VERIFY_DIR:-${_TMP%/}/strikeshard-verify}"
 # 默认回归：机制链路 + M0-1 战斗规则。--all 额外跑能量 A/B。
-PROBES=("mechanism_probe.gd" "combat_rules_probe.gd")
+PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd")
 FRESH=0
 
 for arg in "$@"; do
   case "$arg" in
     --energy) PROBES=("energy_probe.gd") ;;
-    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "energy_probe.gd") ;;
+    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "energy_probe.gd") ;;
     --fresh)  FRESH=1 ;;
     -h|--help)
       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
@@ -84,7 +84,7 @@ fi
 #
 # 扫一次要 5 秒（在已导入的项目上），所以只在**类的集合真的变了**时才扫 ——
 # 普通改代码不需要，那只影响脚本内容，缓存里本来就只有类名。
-CLASSES="$(grep -h '^class_name ' "$ROOT"/scripts/*.gd 2>/dev/null | awk '{print $2}' | sort | tr '\n' ' ')"
+CLASSES="$(find "$ROOT/scripts" -name '*.gd' -exec grep -h '^class_name ' {} + 2>/dev/null | awk '{print $2}' | sort | tr '\n' ' ')"
 STAMP_FILE="$ROOT/tmp/.verify-classes"
 if [[ ! -d "$WORK/.godot" || "$CLASSES" != "$(cat "$STAMP_FILE" 2>/dev/null)" ]]; then
   echo "· 类注册表变了，重新扫一遍脚本（约 5 秒）"

@@ -1,10 +1,13 @@
 # 角色开发专题 开发计划
 
-> 模块：`20-character` ｜ 状态：计划（未开工） ｜ 创建：2026-11-12
+> 模块：`20-character` ｜ 状态：切片 A/B 已完成（M1a），C/D 待做 ｜ 创建：2026-11-12
 > 需求见 [PRD.md](PRD.md) ｜ 技术方案见 [DESIGN.md](DESIGN.md)
 >
 > 本计划只解决“角色成为可构筑、可扩展的内容单元”。
 > **不包含**构筑页面、卡组、技能运行时、召唤物、联机、数值平衡。
+>
+> **2026-12-14 修订**：`role_type` / 循环克制彻底删除；ZOC 半径统一为全局元规则
+> （不再作为角色差异化）；角色占位差异只用 `atk` / `max_hp`，机制差异留给固有特性与专属卡。
 
 ## 1. 目标与非目标
 
@@ -33,14 +36,14 @@
 
 | 文件 | 作用 | 状态 |
 | --- | --- | --- |
-| `scripts/character/character_def.gd` | `CharacterDef`：角色定义资源 | 【未实现】 |
-| `scripts/character/character_pool.gd` | `CharacterPool`：角色池 | 【未实现】 |
-| `scripts/character/roster_def.gd` | `RosterDef`：本局双方阵容 | 【未实现】 |
-| `scripts/battle_setup.gd` | 读取池子/阵容、校验、贴到棋子槽位 | 【未实现】 |
-| `scripts/player.gd` | 增加 `character_def` / `apply_character_def()`；重置从定义取基础属性 | 改造 |
-| `sences/main.tscn` | 加 `BattleSetup`；棋子加 `slot_index` | 改造 |
-| `tools/probe/character_probe.gd` | 角色装载/校验/重置的 headless 断言 | 【未实现】 |
-| `tools/verify.sh` | 默认回归里加上 `character_probe.gd` | 改造 |
+| `scripts/character/character_def.gd` | `CharacterDef`：角色定义资源 | 已实现（M1a） |
+| `scripts/character/character_pool.gd` | `CharacterPool`：角色池 | 已实现（M1a） |
+| `scripts/character/roster_def.gd` | `RosterDef`：本局双方阵容 | 已实现（M1a） |
+| `scripts/battle_setup.gd` | 读取池子/阵容、校验、贴到棋子槽位 | 已实现（M1a） |
+| `scripts/player.gd` | 增加 `character_def` / `apply_character_def()`；重置从定义取基础属性 | 已改造（M1a） |
+| `sences/main.tscn` | 加 `BattleSetup`；棋子加 `slot_index` | 已改造（M1a） |
+| `tools/probe/character_probe.gd` | 角色装载/校验/重置的 headless 断言 | 已实现（M1a） |
+| `tools/verify.sh` | 默认回归里加上 `character_probe.gd` | 已改造（M1a） |
 
 ### 数据
 
@@ -83,8 +86,8 @@
      确保切片 B 就能看到“换人换形象”；正式静态图/攻击图在切片 C 接入。
 2. **新增 `CharacterPool` 与 4 份 `.tres`**
    - 4 个占位角色：A/B/C/D，id 稳定（建议英文 slug，如 `guardian` / `duelist` / `caster` / `support`）。
-   - 数值先用占位值，但**四个角色至少在一个维度上不同**（atk / hp / zoc / role_type / 占位形象），
-     用来验证数据确实被读取。
+   - 数值先用占位值，但**四个角色至少在一个维度上不同**（`atk` / `max_hp` / 占位形象）；
+     **ZOC 半径统一、role_type 已删除**（2026-12-14）。
 3. **新增 `RosterDef` 与 `debug_roster.tres`**
    - 我方选 A/B/C，敌方选 D/A/B（或用户指定的组合）。
    - 校验：每边 3 个、不重复、都在池中。
@@ -107,10 +110,9 @@
    - `apply_character_def(def)`：写基础属性（并令 `hp = max_hp`）、形象、表现字段；
      **`sprite_frames` 为空时整组形象字段都不覆盖场景默认**；更新
      `sprite_base_position` / `sprite_base_rotation`；把 `_anim_current = -1` 强制重播 idle。
-   - `RoleType` 枚举上移到 `CharacterDef`；`player.gd` 改为引用 `CharacterDef.RoleType`，
-     不再保留第二份同序枚举；`hp_overlay.gd` 的 `TYPE_NAMES` 注释同步。
-   - `reset_to_home()`：优先从 `character_def` 重新取 `atk` / `max_hp` / `zoc_radius` /
-     `role_type`，再走现有复位；没有定义时退回 `home_atk`（探针兼容）。
+   - `role_type` 已彻底删除，不再上移枚举；`hp_overlay` 不再显示类型。
+   - `reset_to_home()`：优先从 `character_def` 重新取 `atk` / `max_hp`（不含 ZOC/类型），
+     再走现有复位；没有定义时退回 `home_atk`（探针兼容）。ZOC 半径由 `home_zoc_radius` 复位。
    - `display_name` 可暴露成 `piece.character_name()`，调试 UI 用。
    - 可选：`hp_overlay.gd` 的调试标签第一行加上角色名/id，方便在编辑器里确认
      “换阵容真的生效了”；最终 UI 会替换它。
@@ -121,14 +123,14 @@
      `Could not find type "CharacterDef"` ——看起来像“功能没生效”。
    - `character_probe.gd` 加载真实 `main.tscn`，断言：
      - 六枚棋子都拿到了定义，`piece.character_def.id` 与阵容一致；
-     - `atk/max_hp/zoc_radius/role_type` 与定义一致（不是场景默认值）；
+     - `atk/max_hp` 与定义一致（不是场景默认值）；所有棋子 ZOC 半径一致；CharacterDef 无 role_type/zoc_radius；
      - 交换 `debug_roster.tres` 的 id 后，同一槽位的属性/名字变化；
      - `reset_match()` 后属性仍等于定义（不是旧快照）；
      - 非法阵容（少人/重复/未知 id/槽位重复）返回错误且不半装载。
    - `verify.sh` 默认同时跑 `mechanism_probe.gd` 与 `character_probe.gd`。
 8. **删掉场景里的属性覆盖**
-   - `main.tscn` 的棋子实例上不再覆盖 `atk` / `max_hp` / `zoc_radius` / `role_type`；
-     这些只来自定义。`owner_id` / `slot_index` 保留在实例上。
+   - `main.tscn` 的棋子实例上不再覆盖 `atk` / `max_hp`；这些只来自定义。
+     `owner_id` / `slot_index` 保留在实例上；ZOC/role_type 已不是角色属性。
 
 **验收**
 

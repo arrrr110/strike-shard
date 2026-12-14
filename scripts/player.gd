@@ -9,16 +9,16 @@ extends RigidBody2D
 ## 原先是 `controllable` 一个布尔同时管"这枚是谁的"和"我能不能操作它"——
 ## 两件事混在一起，二期接入人类对手时"敌方是另一个玩家"就无处安放（见 20-character PRD）。
 @export var owner_id: int = 0
+## 本棋子在所属方三个槽位中的序号（0/1/2）。BattleSetup 按 (owner_id, slot_index) 贴定义。
+@export var slot_index: int = 0
+
+## 由 BattleSetup 贴上来的角色定义；没有定义时退回场景导出值（探针/旧场景兼容）。
+var character_def: CharacterDef = null
 
 @export_group("角色数值（占位值，等数值设计）")
 ## 角色还是召唤物。角色不可摧毁；召唤物血量归零即从棋盘移除。
 enum Kind { CHARACTER, SUMMON }
 @export var kind: Kind = Kind.CHARACTER
-
-## 角色类型。克制三角：护卫 > 斗士 > 施法者 > 护卫，克制方向伤害翻倍。
-## 召唤物是 NONE（无属性），既不触发克制也不被克制。
-enum RoleType { NONE, PROTECTOR, FIGHTER, CASTER }
-@export var role_type: RoleType = RoleType.FIGHTER
 
 ## 攻击力。伤害 = 攻击方 atk（碰撞速度不参与，见 20-character PRD 的伤害公式）
 @export_range(0, 200, 1) var atk: int = 10
@@ -32,8 +32,8 @@ enum RoleType { NONE, PROTECTOR, FIGHTER, CASTER }
 ## 发射后弩机在场上停留多久（秒）。只影响"激发"的表现，不影响物理。
 @export var fire_hold_sec: float = 0.08
 
-## 控制域半径（像素）。以棋子中心为圆心的圆；"罩住目标" = 目标中心落在这个圆内。
-## 角色和召唤物**一视同仁**（召唤物也有控制域，2026-10-12 决定）。
+## 控制域半径（像素）。**ZOC 半径是全局元规则：所有角色初始值一致**，
+## 不在 CharacterDef 里做角色差异化；武器/单体技能可以临时修改，重置时恢复 home_zoc_radius。
 ## 60 是占位值（棋子半径 16 的约 3.75 倍），由用户在编辑器里试出手感。
 @export_range(0.0, 200.0, 5.0) var zoc_radius: float = 60.0
 
@@ -130,6 +130,7 @@ var _anim_warned := {}         # 已经警告过的缺失动画名，避免每�
 var home_position := Vector2.ZERO
 var home_rotation := 0.0
 var home_atk := 0
+var home_zoc_radius := 60.0
 var aim_dir := Vector2.UP      # 发射方向（单位向量）。鼠标压在棋子中心时保留上一次的值
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -182,10 +183,47 @@ func _ready() -> void:
 	home_position = global_position # 快照：编辑器里摆的位置就是"初始位置"
 	home_rotation = rotation
 	home_atk = atk
+	home_zoc_radius = zoc_radius
 	add_to_group(&"pieces") # GameFlow 靠这个组找到全盘棋子
 	# 撞到别的东西时上报。contact_monitor 已在 .tscn 里打开。
 	body_entered.connect(_on_body_entered)
 	_register_with_game_flow()
+
+
+## 把角色定义贴到这枚棋子上。**定义是基础属性的唯一真相**：
+## atk / max_hp / 表现时长都从这里来；hp 重置为满。
+## ZOC 半径是全局元规则，不从 CharacterDef 取（武器/技能可临时改）。
+## 形象字段只在 `def.sprite_frames != null` 时整组覆盖场景默认（M1a 先共用现有美术）。
+func apply_character_def(def: CharacterDef) -> void:
+	if def == null:
+		return
+	character_def = def
+	atk = def.atk
+	max_hp = def.max_hp
+	hp = max_hp
+	home_atk = def.atk
+	attack_hold_sec = def.attack_hold_sec
+	hit_hold_sec = def.hit_hold_sec
+	zoc_hold_sec = def.zoc_hold_sec
+
+	if def.sprite_frames != null and sprite != null:
+		sprite.sprite_frames = def.sprite_frames
+		sprite.scale = def.visual_scale
+		sprite_base_position = def.visual_offset
+		sprite_base_rotation = deg_to_rad(def.visual_rotation_deg)
+		sprite.position = sprite_base_position
+		sprite.rotation = sprite_base_rotation
+		flip_to_facing = def.flip_to_facing
+
+	_anim_override = -1
+	_anim_left = 0.0
+	_anim_current = -1 # 让下一帧重播 idle
+
+
+func character_name() -> String:
+	if character_def != null and character_def.display_name != "":
+		return character_def.display_name
+	return String(name)
 
 
 ## 恢复如初：位置、自转、速度、血量、攻击力、朝向、动画、蓄力、选中、描边。
@@ -198,6 +236,7 @@ func reset_to_home() -> void:
 	scale = Vector2.ONE
 	hp = max_hp
 	atk = home_atk
+	zoc_radius = home_zoc_radius
 	tilt = 0.0
 	facing_right = true
 	locked = false
@@ -221,6 +260,9 @@ func reset_to_home() -> void:
 	if aura_material != null:
 		aura_material.set_shader_parameter(&"aura_width", 0.0)
 	_hide_aim_visuals()
+	# 有定义时，基础属性从定义重新取；没有定义时保留上面的 home_atk 兜底。
+	if character_def != null:
+		apply_character_def(character_def)
 
 
 ## 碰撞回调：**只上报事实**。撞墙（StaticBody2D）直接过滤掉，
@@ -232,18 +274,6 @@ func _on_body_entered(body: Node) -> void:
 	if not other.is_in_group(&"pieces"):
 		return
 	bumped.emit(other)
-
-
-## 我打对方时的伤害倍率。
-##
-## ⚠️ **类型克制暂时屏蔽**（2026-10-10 决定，以后再实现）——现在恒为 1.0，
-## 所以 `role_type` 目前对伤害**没有任何影响**。调用点保留着，重新启用时只改这一个函数。
-##
-## 以后再实现时的规则（保留在这里免得忘）：
-##   护卫 > 斗士 > 施法者 > 护卫，克制方向伤害翻倍；
-##   任一方是 NONE（召唤物）则不参与克制，恒为 1 倍。
-func damage_multiplier_against(_other: RigidBody2D) -> float:
-	return 1.0
 
 
 func _exit_tree() -> void:

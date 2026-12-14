@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="1_mi3lf"]
+
+[resource]
+script = ExtResource("1_mi3lf")
+id = &"caster"
+display_name = "术士 C"
+description = "占位：均衡攻击/血量。"
+card_index = 2

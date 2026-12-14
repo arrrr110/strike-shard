@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="1_prcnt"]
+
+[resource]
+script = ExtResource("1_prcnt")
+id = &"duelist"
+display_name = "斗士 B"
+description = "占位：高攻低血。"
+atk = 14
+max_hp = 60
+card_index = 1

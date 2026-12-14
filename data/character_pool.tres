@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharacterPool" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="1_jsiyi"]
+[ext_resource type="Resource" path="res://data/characters/guardian.tres" id="2_thves"]
+[ext_resource type="Resource" path="res://data/characters/duelist.tres" id="3_nvr8n"]
+[ext_resource type="Resource" path="res://data/characters/caster.tres" id="4_mf5ac"]
+[ext_resource type="Resource" path="res://data/characters/support.tres" id="5_qbac1"]
+[ext_resource type="Script" path="res://scripts/character/character_pool.gd" id="6_hc2s4"]
+
+[resource]
+script = ExtResource("6_hc2s4")
+characters = Array[ExtResource("1_jsiyi")]([ExtResource("2_thves"), ExtResource("3_nvr8n"), ExtResource("4_mf5ac"), ExtResource("5_qbac1")])

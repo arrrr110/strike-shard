@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="1_cx4ul"]
+
+[resource]
+script = ExtResource("1_cx4ul")
+id = &"guardian"
+display_name = "守卫 A"
+description = "占位：高血低攻。ZOC 与其他角色一致。"
+atk = 8
+max_hp = 90
