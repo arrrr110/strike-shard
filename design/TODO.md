@@ -106,6 +106,10 @@
      最小 `match_over`、`combat_rules_probe.gd`；`bash tools/verify.sh` 全过。
    - **2026-12-14 追加**：碰撞暂停默认关闭（伤害立即结算+抖动，棋子继续运动）；
      旧冻结路径保留为 `collision_pause_enabled` 调试/Future 开关。
+   - **M0-2 Debug-lite 已落地**：`scripts/debug_panel.gd`（F1 开关），可改 HP/atk/zoc/role、
+     加/清待结算、强制阶段、切换覆盖数显示与碰撞暂停；`hp_overlay` 画 ZOC 覆盖数。
+     headless 探针不实例化面板；`load` 会做语法检查。
+   - **下一步**：M1 角色组合构筑（`CharacterDef` / `CharacterPool` / `RosterDef` / `BattleSetup`）。
    - **M0-2 待做**：Debug-lite（面板/覆盖数/状态注入）；M0-1 的结算动效后补。
    - **逼它出来的功能：角色组合构筑 + 卡牌机制。** 两者都要读角色类型/目标，
      所以下一步建议**先做角色组合构筑**（`CharacterDef` / `CharacterPool` / `RosterDef` /

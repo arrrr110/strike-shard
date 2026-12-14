@@ -22,6 +22,8 @@ const TYPE_NAMES := ["无属性", "护卫", "斗士", "施法者"]
 ## 是否画控制域圆。**没有它玩家看不见 ZOC，"围攻"就没法规划** ——
 ## 这跟"看不见的系统"是同一条教训。最终形态（做进美术、或做成地面高亮）归用户。
 @export var draw_zoc: bool = true
+## Debug-lite：在行动角色 ZOC 内的每个敌方头顶画「×覆盖数」。由 DebugPanel 切换。
+@export var show_coverer_counts: bool = false
 
 ## 归属方血量面板**不在这里画** —— 它是屏幕上的 UI，而本节点画在世界坐标里。
 ## 加了相机之后，世界坐标的东西会跟着抖动、UI 不该跟着。所以它挪到了
@@ -35,6 +37,13 @@ func _ready() -> void:
 	_font = ThemeDB.fallback_font
 	z_index = 100 # 保证画在棋子之上
 	_game_flow = get_tree().get_first_node_in_group(&"game_flow")
+	# Debug-lite 面板：只在 debug 构建、非 headless 时创建。
+	# 脚本无条件 load 一次，让 headless 探针也能抓到语法错误；但不实例化。
+	var debug_script := load("res://scripts/debug_panel.gd")
+	if debug_script != null and OS.is_debug_build() \
+			and DisplayServer.get_name() != "headless":
+		var panel: CanvasLayer = debug_script.new()
+		add_child(panel)
 
 
 func _process(_delta: float) -> void:
@@ -46,6 +55,8 @@ func _draw() -> void:
 		return
 	if draw_zoc:
 		_draw_zoc()
+	if show_coverer_counts:
+		_draw_coverer_counts()
 	_draw_piece_hp()
 
 
@@ -72,6 +83,34 @@ func _draw_zoc() -> void:
 	if target != null and is_instance_valid(target):
 		draw_arc(target.global_position, target.body_radius + 6.0, 0.0, TAU, 48,
 				Color(1.0, 0.85, 0.2, 0.9), 2.5, true)
+
+
+## Debug-lite：行动角色 ZOC 内的每个敌方头顶画覆盖数（1/2/3 人）。
+func _draw_coverer_counts() -> void:
+	if _game_flow == null or not is_instance_valid(_game_flow):
+		_game_flow = get_tree().get_first_node_in_group(&"game_flow")
+		if _game_flow == null:
+			return
+	var actor: Node2D = _game_flow.actor_piece()
+	if actor == null:
+		return
+	for node in get_tree().get_nodes_in_group(PIECE_GROUP):
+		var e := node as RigidBody2D
+		if e == null or not is_instance_valid(e) or e.owner_id == actor.owner_id:
+			continue
+		# 只标行动角色 ZOC 内的候选目标；行动角色以外的队友覆盖不参与选靶
+		if actor.global_position.distance_to(e.global_position) > actor.zoc_radius + e.body_radius:
+			continue
+		var n: int = _game_flow.coverers_of(e).size()
+		if n <= 0:
+			continue
+		var col := Color(0.85, 0.85, 0.85)
+		if n >= 3:
+			col = Color(1.0, 0.45, 0.25) # 三子围攻
+		elif n == 2:
+			col = Color(1.0, 0.85, 0.3)  # 夹击
+		_draw_centered("×%d" % n,
+				e.global_position + Vector2(26.0, piece_label_offset.y), col)
 
 
 func _draw_piece_hp() -> void:
