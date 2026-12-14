@@ -4,7 +4,7 @@ extends RigidBody2D
 @export var table_rect: Rect2 = Rect2(161, 61, 460, 340)
 
 ## 这枚棋子属于哪一方。`0` = 我方，`1` = 敌方。
-## 它决定伤害的最终去向（薄弱点的溢出打到哪一边），也决定能不能被选中。
+## 它决定伤害的最终去向（0 血后受到的攻击会进入该归属方的待结算池），也决定能不能被选中。
 ##
 ## 原先是 `controllable` 一个布尔同时管"这枚是谁的"和"我能不能操作它"——
 ## 两件事混在一起，二期接入人类对手时"敌方是另一个玩家"就无处安放（见 20-character PRD）。
@@ -37,8 +37,8 @@ enum RoleType { NONE, PROTECTOR, FIGHTER, CASTER }
 ## 60 是占位值（棋子半径 16 的约 3.75 倍），由用户在编辑器里试出手感。
 @export_range(0.0, 200.0, 5.0) var zoc_radius: float = 60.0
 
-## 最大血量。血量降到 0 即成为**薄弱点**：不退场、仍全功能可用，
-## 但此后受到的伤害全额转移给归属方。
+## 最大血量。血量降到 0 **不失能**：不退场、仍全功能可用；
+## 此后受到的攻击不再扣角色血量，而是进入该棋子所属归属方的待结算池，回合末统一结算。
 @export var max_hp: int = 70
 
 ## 当前血量，运行时变化，下限 0
@@ -333,8 +333,8 @@ func zoc_windup_sec() -> float:
 	return maxf(anim_duration(Anim.ZOC), 0.35)
 
 
-## 碰撞冻结该冻多久。取 **attack** 动画自己的长度（2026-10-12 用户决定：只看行动角色的动画）。
-## 缺动画时给兜底值，免得冻 0 秒、等于没冻。
+## 旧碰撞暂停路径该停多久。取 **attack** 动画自己的长度（2026-10-12 用户决定：只看行动角色的动画）。
+## 碰撞暂停默认关；这个值只在 `collision_pause_enabled = true` 时使用。
 func attack_windup_sec() -> float:
 	return maxf(anim_duration(Anim.ATTACK), 0.2)
 

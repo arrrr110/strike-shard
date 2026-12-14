@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## 回答两个问题：
 ##   1. **冻结/解冻吃不吃饭动能？** 同一发球，冻结开着跑一遍、关掉跑一遍，逐物理帧比轨迹。
-##      "冻结关闭" = 冻结拉起的那一物理帧立刻 `_end_freeze()`，等价于没有冻结机制。
+##      "冻结关闭" = `GameFlow.collision_pause_enabled = false`，碰撞立即结算、物理不暂停。
 ##   2. **撞飞距离的账本**：撞飞多远 = 这一发的解析射程 − 行动角色已经跑掉的那段。
 ##      （等质量 + 完全弹性 + 同一个 `decel` 时，动能只是在两枚之间**转手**，
 ##       所以全场总路程 ≈ 解析射程。2026-10-12 实测 +1.9% ~ +2.7%。）
@@ -139,10 +139,8 @@ func _process(delta: float) -> bool:
 			_start(run)
 		return false
 
-	# 冻结关闭的趟：冻结一拉起就立刻解冻（物理最多丢 1 帧）
-	if not run["freeze"] and _flow.get("_impact_frozen"):
-		_flow._end_freeze()
-
+	# 冻结开/关由 `_start()` 写 `GameFlow.collision_pause_enabled` 决定；
+	# 默认的“关”不再需要手动解冻——碰撞路径根本不会拉起冻结。
 	_since += delta
 	if _dbg != "" and run["tag"] == _dbg and _rec.frames.size() != _dbg_last:
 		_dbg_last = _rec.frames.size()
@@ -169,6 +167,8 @@ func _start(run: Dictionary) -> void:
 	_actor = lane[0]
 	_target = lane[1]
 	_pieces = [_actor, _target]
+	# 本趟是否启用旧碰撞冻结（默认 gameplay 是关闭的）
+	_flow.collision_pause_enabled = bool(run["freeze"])
 	if _rec == null:
 		_rec = Recorder.new()
 		_scene.add_child(_rec)

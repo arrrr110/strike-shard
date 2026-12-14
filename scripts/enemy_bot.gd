@@ -76,6 +76,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _flow == null or not is_instance_valid(_flow):
 		return
+	if _flow.match_over:
+		return
 	var p: int = _flow.phase
 
 	# **"敌方回合开始"= 从 TURN_END 进来。** 从 MOTION 回来那次是它自己刚出完手，
@@ -90,7 +92,7 @@ func _process(delta: float) -> void:
 	if p != GameFlow.Phase.ENEMY_TURN or not _armed:
 		return
 	if not _flow.board_is_resting() or _flow.is_presenting():
-		return # 场上还有球在飞，或表现（冻结/抖动）还没播完
+		return # 场上还有球在飞，或表现（抖动；碰撞暂停默认关）还没播完
 
 	_timer -= delta
 	if _timer > 0.0:
@@ -152,8 +154,8 @@ func pick_shot() -> Dictionary:
 
 ## 血量最低的那一枚。**并列时按名字定序** —— 结构性红线 #2：不依赖节点树 / 字典的迭代顺序。
 ##
-## 血量归零的角色（**薄弱点**，决策 25）自然排在最前 —— 打它就是直接啃对方的血池，
-## 不需要再单独写一条"优先打薄弱点"。
+## 血量归零的角色（0 血，仍全功能）自然排在最前 —— 打它会把伤害转成对方归属方的待结算池，
+## 不需要再单独写一条"优先打 0 血"。
 func _weakest(pool: Array) -> RigidBody2D:
 	var best: RigidBody2D = null
 	for p in pool:

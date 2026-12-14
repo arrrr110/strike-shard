@@ -2,8 +2,9 @@
 #
 # StrikeShard 机制验证入口。
 #
-#   bash tools/verify.sh              # 机制回归（默认，几秒）
+#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则（几秒）
 #   bash tools/verify.sh --energy     # 冻结/动能 A/B 测量（慢，约 20 秒）
+#   bash tools/verify.sh --all        # 默认回归 + 能量 A/B
 #   bash tools/verify.sh --fresh      # 丢掉临时副本重新导入（新加了美术资源后才需要）
 #
 # 退出码：0 全过 / 1 有失败 / 2 环境问题（找不到 Godot 之类）
@@ -20,13 +21,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # $TMPDIR 在 macOS 上以 `/` 结尾，去掉免得拼出双斜杠
 _TMP="${TMPDIR:-/tmp}"
 WORK="${STRIKESHARD_VERIFY_DIR:-${_TMP%/}/strikeshard-verify}"
-PROBE="mechanism_probe.gd"
+# 默认回归：机制链路 + M0-1 战斗规则。--all 额外跑能量 A/B。
+PROBES=("mechanism_probe.gd" "combat_rules_probe.gd")
 FRESH=0
 
 for arg in "$@"; do
   case "$arg" in
-    --energy) PROBE="energy_probe.gd" ;;
-    --all)    PROBE="all" ;;
+    --energy) PROBES=("energy_probe.gd") ;;
+    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "energy_probe.gd") ;;
     --fresh)  FRESH=1 ;;
     -h|--help)
       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
@@ -115,12 +117,9 @@ run_one() {
 }
 
 STATUS=0
-if [[ "$PROBE" == "all" ]]; then
-  run_one mechanism_probe.gd; [[ $? -ne 0 ]] && STATUS=1
-  run_one energy_probe.gd;    [[ $? -ne 0 ]] && STATUS=1
-else
-  run_one "$PROBE" || STATUS=$?
-fi
+for probe in "${PROBES[@]}"; do
+  run_one "$probe" || STATUS=$?
+done
 
 # ─── 收尾 ────────────────────────────────────────────────────────────
 if [[ "$STATUS" == "0" ]]; then

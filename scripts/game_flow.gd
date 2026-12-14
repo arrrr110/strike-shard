@@ -12,7 +12,7 @@ extends Node
 ##                                    └─(bot 收工 且 全场静止)→ TURN_START
 ##
 ## **`MOTION` 回到"发起方自己的枢纽"**（靠 `_active_owner` 判定），不写死回 PLAYER_TURN ——
-## 这是敌方回合能复用同一套运动/静止/ZOC/冻结机制的前提（2026-10-13）。
+## 这是敌方回合能复用同一套运动/静止/ZOC 机制的前提（2026-10-13）。
 ## 规则本来就对称：`_actor` 机制不区分敌我，谁被发射谁就是行动角色。
 ##
 ## 两条来自 design/10-turn/DESIGN.md 的硬规矩：
@@ -39,6 +39,10 @@ const PHASE_NAMES := {
 
 signal phase_changed(from_phase: int, to_phase: int)
 signal owner_hp_changed(owner_id: int, hp: int)
+## 归属方待结算伤害变化。索引 = **承受伤害的归属方**（0 我方 / 1 敌方）。
+signal owner_pending_damage_changed(owner_id: int, amount: int)
+## 回合末把待结算伤害真正打到归属方。留给后期动效/表演接。
+signal owner_damage_settled(owner_id: int, amount: int)
 ## ZOC 检测完成（检测是纯查询，不发伤害）。表现层将来可以挂在这里。
 signal zoc_detected(target: RigidBody2D, coverers: Array)
 ## ZOC 攻击已施加（单向）。携带目标与实际扣掉的血量。
@@ -46,6 +50,12 @@ signal zoc_attacked(target: RigidBody2D, damage: int)
 
 ## 各归属方的当前血量，索引 = owner_id
 var owner_hp: Array[int] = []
+## 各归属方**即将在回合末承受的伤害**，索引 = 承受伤害的归属方。
+## 来源：该归属方的棋子已经 0 血后受到的攻击（碰撞/ZOC/技能，MVP 先接前两者）。
+var owner_pending_damage: Array[int] = []
+## 对局是否结束；winner：0/1 = 获胜归属方，-1 = 平局（仅在 match_over 为真时有意义）
+var match_over := false
+var winner := -1
 
 @export_group("归属方")
 ## 归属方血量池（对局级状态，比回合并寿）。索引 = `owner_id`。
@@ -98,10 +108,11 @@ var _actor: Node2D = null
 ## 不去重就会把同一次碰撞结算两遍。每物理帧重置（一次接触只算一次）。
 var _settled_pairs: Dictionary = {}
 
-## 碰撞冻结（2026-10-12）。流程：
+## 碰撞冻结（2026-10-12）。**2026-12-14 起默认关闭**：碰撞流畅度优先于打击感，
+## 伤害在碰撞回调里立即结算。保留这条路径给 `--energy` A/B 和未来技能/时间线演示。
 ##
 ##   撞上 → 等冲量落地（见下）→ **冻结物理** → 行动角色播 attack、被撞方播 be_hit
-##        → 等**行动角色的 attack 动画**播完 → 解冻 → **结算伤害（双向）+ 抖一下** → 物理继续
+##        → 等**行动角色的攻击动画**播完 → 解冻 → **结算伤害（双向）+ 抖一下** → 物理继续
 ##
 ## 为什么能冻：`PhysicsServer2D.set_active(false)` 停的是物理积分，**不停场景树**，
 ## 所以 `_process` 照常跑、动画照常播。实测（本机 4.7.2）：
@@ -109,6 +120,11 @@ var _settled_pairs: Dictionary = {}
 ##
 ## ⚠️ **但 `_physics_process` 也照常跑** —— 阶段机不会自己停。所以 `_physics_process`
 ## 开头有一道显式的冻结闸门，否则动画还在播、阶段就已经翻页了（决策 4 的"表现排空"）。
+@export_group("碰撞暂停（默认关闭）")
+## 关闭（默认）：碰撞不暂停，伤害在碰撞回调里立即结算；棋子继续运动。
+## 打开：旧行为，冻结物理 → 播 attack/be_hit → 解冻 → 结算。仅供 A/B 与未来时间线演示。
+@export var collision_pause_enabled: bool = false
+
 var _impact_frozen := false
 var _impact_timer := 0.0
 ## 待结算的碰撞对。同一物理步里撞到两枚会攒成两条，解冻时一起结算。
@@ -147,6 +163,7 @@ func _ready() -> void:
 	for p in get_tree().get_nodes_in_group(PIECES_GROUP):
 		register_piece(p)
 	owner_hp = [owner_max_hp, owner_max_hp]
+	owner_pending_damage = [0, 0]
 	_turn_controller = get_tree().get_first_node_in_group(&"turn_controller")
 
 	# ⚠️ **UI 全在 `UI/`（CanvasLayer）下，路径里必须带 `UI/`。**
@@ -166,6 +183,7 @@ func _ready() -> void:
 	_camera = get_node_or_null("../ShakeCamera") as ShakeCamera
 	_owner_hp_label = get_node_or_null("../UI/OwnerHp") as Label
 	owner_hp_changed.connect(_on_owner_hp_changed)
+	owner_pending_damage_changed.connect(_on_owner_pending_damage_changed)
 	_update_owner_hp_label()
 	if _turn_controller != null and _turn_controller.has_signal(&"piece_launched"):
 		_turn_controller.piece_launched.connect(_on_piece_launched)
@@ -179,10 +197,10 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_settled_pairs.clear() # 一次接触开始只结算一次；每物理帧重置（见 _on_piece_bumped）
-	_tick_freeze_delay()   # 冻结的延时生效（必须在表现闸门之前）
+	_tick_freeze_delay()   # 仅 collision_pause_enabled = true 时才会真拉起冻结；默认空转
 
 	# **表现期间不推进阶段、也不累计停留时间**（见 is_presenting）。
-	# 不拦的话，冻结时动画还在播、阶段就已经翻页了 —— 这正是决策 4 说的"表现排空"。
+	# 碰撞暂停默认关；抖动期间仍然不推进阶段，避免玩家在画面抖着时瞄准。
 	if is_presenting():
 		return
 
@@ -202,6 +220,8 @@ func _physics_process(delta: float) -> void:
 
 ## 当前阶段的完成条件。未完成返回 NO_TRANSITION。
 func _poll(delta: float) -> int:
+	if match_over:
+		return NO_TRANSITION
 	match phase:
 		Phase.TURN_START:
 			# 进新回合也要全场静止 —— 敌方棋子可能还没停稳
@@ -255,6 +275,10 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 
 	match p:
 		Phase.TURN_START:
+			# 敌方回合结束没有独立 TURN_END 阶段；这里补一次回合末结算（等技能系统落地
+			# 再把这段挪到正式的 TURN_END(owner=1)）。棋子已经静止、ZOC 也已结算完。
+			if from == Phase.ENEMY_TURN:
+				_settle_owner_pending_damage()
 			launch_available[0] = true # 玩家的边锁：新回合重开
 			_actor = null # 上回合的行动角色作废
 			_active_owner = 0 # 下一个是玩家的回合；显示层照着画控制域
@@ -264,6 +288,10 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 		Phase.PLAYER_TURN:
 			_active_owner = 0
 		Phase.ENEMY_TURN:
+			# 玩家回合末的归属方结算：TURN_END 停留结束、进入敌方回合前。
+			# 现阶段没有回合结束技能；等技能系统落地后，这个调用点要放到技能之后。
+			if from == Phase.TURN_END:
+				_settle_owner_pending_damage()
 			_active_owner = 1
 			# **只有"敌方回合开始"才重开它的边锁**。从 MOTION 回来的那次是它自己刚出完手，
 			# 重开会让它一回合打两发 —— 和玩家那边是同一个坑（枢纽会被 MOTION 回访）。
@@ -292,13 +320,13 @@ func _leave(p: Phase) -> void:
 ## 操作许可：只有"我的回合"、本回合还没发射过、**且没有表现在播**，才允许选中/蓄力。
 ## TurnController 每次按下左键前问一句（spec："操作许可由阶段机发放"）。
 func can_operate_pieces() -> bool:
-	return phase == Phase.PLAYER_TURN and launch_available[0] and not is_presenting()
+	return phase == Phase.PLAYER_TURN and launch_available[0] and not is_presenting() and not match_over
 
 
 ## 敌方回合的出手许可。**与玩家共用同一个发射边锁机制**（决策 11：
 ## 输入许可统一由阶段机发放）—— bot 不问这套，就绕过了边锁，"每回合一次"立刻失效。
 func can_enemy_launch() -> bool:
-	return phase == Phase.ENEMY_TURN and launch_available[1] and not is_presenting()
+	return phase == Phase.ENEMY_TURN and launch_available[1] and not is_presenting() and not match_over
 
 
 ## 全场是否已停稳。**纯查询，不碰阶段机的去抖计数** —— bot 用它决定"现在能不能出手"，
@@ -319,10 +347,10 @@ func _piece_is_moving(body: RigidBody2D) -> bool:
 			or absf(body.angular_velocity) > rest_ang_speed
 
 
-## 表现是否还在播（碰撞冻结 / 屏幕抖动）。**阶段机与操作许可都靠它放行**（决策 4 的"表现排空"）。
+## 表现是否还在播（碰撞暂停[默认关] / 屏幕抖动）。**阶段机与操作许可都靠它放行**（决策 4 的"表现排空"）。
 ##
 ## 两件事都要拦，理由各不一样：
-##   · 冻结：物理停了，但 `_physics_process` 照常被调用（实测），不拦阶段就自己翻页了
+##   · 碰撞暂停：仅当 `collision_pause_enabled = true` 时才可能发生；默认关，不拦物理/阶段
 ##   · 抖动：相机一动，`get_global_mouse_position()` 就跟着偏（实测），
 ##     不拦的话玩家会在画面还抖着的时候开始蓄力，瞄准方向是抖的
 func is_presenting() -> bool:
@@ -346,10 +374,59 @@ func actor_piece() -> Node2D:
 	return _actor if _actor != null and is_instance_valid(_actor) else null
 
 
+# ---------- 调试接口（Debug-lite） ----------
+# 只给 debug_panel / 探针用。不要把它们接进正常玩法路径。
+
+## 强制跳到某个阶段。不做动画/冻结/抖动的排空检查 —— 这是调试工具，允许破坏时序。
+func debug_force_phase(target_phase: int) -> bool:
+	if match_over:
+		return false
+	if target_phase < Phase.TURN_START or target_phase > Phase.ENEMY_TURN:
+		return false
+	var from := phase
+	_leave(from)
+	phase = target_phase
+	_end_turn_requested = false
+	_launched_this_phase = false
+	match phase:
+		Phase.TURN_START:
+			_actor = null
+			_active_owner = 0
+			launch_available[0] = true
+		Phase.PLAYER_TURN:
+			_actor = null
+			_active_owner = 0
+			launch_available[0] = true
+		Phase.ENEMY_TURN:
+			_actor = null
+			_active_owner = 1
+			launch_available[1] = true
+		_:
+			pass
+	_enter(phase, from)
+	phase_changed.emit(from, phase)
+	return true
+
+
+## 直接设置某归属方的待结算伤害（调试用；会发信号刷新 UI）。
+func debug_set_owner_pending_damage(owner_id: int, amount: int) -> void:
+	if owner_id < 0 or owner_id >= owner_pending_damage.size():
+		return
+	owner_pending_damage[owner_id] = maxi(0, amount)
+	owner_pending_damage_changed.emit(owner_id, owner_pending_damage[owner_id])
+
+
+## 直接对某个棋子施加伤害（走正常路由：>0 扣血，0 血进所属归属方待结算池）。
+func debug_apply_damage_to(piece: RigidBody2D, amount: int) -> int:
+	if piece == null or not is_instance_valid(piece):
+		return 0
+	return _apply_damage_to(piece, amount)
+
+
 ## 把伤害结算到某个归属方的血量池上。返回实际扣掉多少（血量下限 0）。
 ##
-## 调用方是 `_apply_damage_to()`：角色血量扣不完的溢出、以及已是薄弱点的全额伤害，
-## 都从这里转到归属方头上（见 [20-character PRD] 的伤害去向表）。
+## **只由回合末结算调用**（`_settle_owner_pending_damage()`）。平时对棋子的攻击
+## 不再直接改归属方血量，而是先进 `owner_pending_damage`。
 func damage_owner(who: int, amount: int) -> int:
 	if who < 0 or who >= owner_hp.size() or amount <= 0:
 		return 0
@@ -358,10 +435,63 @@ func damage_owner(who: int, amount: int) -> int:
 	var dealt := before - owner_hp[who]
 	if dealt > 0:
 		owner_hp_changed.emit(who, owner_hp[who])
-		if owner_hp[who] == 0:
-			# 对局结束的判定点。胜负的表现（结算画面 / 重开）属其他模块，这里只记录事实
-			push_warning("归属方 %d 血量归零 —— 对局结束（胜负的表现尚未实现）" % who)
 	return dealt
+
+
+## 0 血棋子受到攻击时，伤害进入**它所属归属方**的待结算池。
+## 不是攻击方的“头像攻击力”——归属方血量只扣自己阵营的账。
+func add_owner_pending_damage(owner_id: int, amount: int) -> void:
+	if owner_id < 0 or owner_id >= owner_pending_damage.size() or amount <= 0:
+		return
+	owner_pending_damage[owner_id] += amount
+	owner_pending_damage_changed.emit(owner_id, owner_pending_damage[owner_id])
+
+
+## 回合末统一结算：先把双方待结算池快照下来，再各自打到自己归属方，随后清零。
+## 这是一个**逻辑占位**；`owner_damage_settled` 信号留给后期动效/表演。
+func _settle_owner_pending_damage() -> void:
+	var pending := owner_pending_damage.duplicate()
+	var has_any := false
+	for amount in pending:
+		if amount > 0:
+			has_any = true
+			break
+	if not has_any:
+		return
+
+	for i in owner_pending_damage.size():
+		owner_pending_damage[i] = 0
+		owner_pending_damage_changed.emit(i, 0)
+
+	for i in pending.size():
+		var amount: int = pending[i]
+		if amount <= 0:
+			continue
+		var dealt := damage_owner(i, amount)
+		owner_damage_settled.emit(i, dealt)
+
+	_check_match_over()
+
+
+func _check_match_over() -> void:
+	if match_over:
+		return
+	var p0: int = owner_hp[0] if owner_hp.size() > 0 else 0
+	var p1: int = owner_hp[1] if owner_hp.size() > 1 else 0
+	if p0 <= 0 and p1 <= 0:
+		match_over = true
+		winner = -1 # 平局
+	elif p0 <= 0:
+		match_over = true
+		winner = 1
+	elif p1 <= 0:
+		match_over = true
+		winner = 0
+	if match_over:
+		print("对局结束：%s" % ("平局" if winner == -1 else "%s胜" % OWNER_NAMES[winner]))
+		_update_owner_hp_label()
+		_update_button()
+		_update_label()
 
 
 ## 棋子名单增删。阶段机 `_ready` 时从 `pieces` 组播一次种；
@@ -385,6 +515,8 @@ func unregister_piece(p: Node) -> void:
 ## 声明"轮到的那一方不再出手了"。**玩家按结束回合按钮、bot 决策完都走这里** ——
 ## 同一个意愿位，所以"点了只记下、静止后才真的走"这条对双方自动成立。
 func request_end_turn() -> void:
+	if match_over:
+		return
 	if phase == Phase.PLAYER_TURN or phase == Phase.MOTION or phase == Phase.ENEMY_TURN:
 		_end_turn_requested = true
 
@@ -398,10 +530,15 @@ func reset_match() -> void:
 		if is_instance_valid(node) and node.has_method(&"reset_to_home"):
 			node.reset_to_home()
 
-	# 2. 归属方血量池回满
+	# 2. 归属方血量池回满；待结算伤害清零；对局状态复位
 	for i in owner_hp.size():
 		owner_hp[i] = owner_max_hp
 		owner_hp_changed.emit(i, owner_hp[i])
+	for i in owner_pending_damage.size():
+		owner_pending_damage[i] = 0
+		owner_pending_damage_changed.emit(i, 0)
+	match_over = false
+	winner = -1
 
 	# 3. 本回合瞬时量
 	_actor = null
@@ -431,6 +568,7 @@ func reset_match() -> void:
 	phase = Phase.TURN_START
 	_enter(phase)
 	phase_changed.emit(from, Phase.TURN_START)
+	_update_owner_hp_label()
 
 
 # ---------- 卡牌装载（占位） ----------
@@ -473,29 +611,38 @@ func load_card(_card: Variant, _piece: Node) -> bool:
 ## 不是"撞的一方打人、被撞的一方挨打"），
 ## 但**表现是单向的**：`a` 是行动角色（撞过去的那一枚），它播 attack，`b` 播 be_hit。
 func _resolve_collision(a: RigidBody2D, b: RigidBody2D) -> void:
-	# 1. 表现：行动角色挥剑并转向被撞的那一枚，被撞的挨打
+	# 1. 表现：行动角色挥剑并转向被撞的那一枚，被撞的挨打；**不暂停物理**
 	a.play_attack(b)
 	b.play_be_hit()
-	# 2. 记下这一对，等冲量落地之后才冻（同一物理步撞两枚会攒成两条，一起结算）
-	_impact_pending.append([a, b])
-	if not _impact_frozen and _freeze_delay <= 0:
-		_freeze_delay = FREEZE_DELAY_STEPS # **不在这里 set_active**，理由见 FREEZE_DELAY_STEPS 的注释
-		_freeze_actor = a
-	# 3. 伤害**不在这里结算** —— 等行动角色的攻击动画播完，见 `_end_freeze()`
+	if collision_pause_enabled:
+		# 旧路径：等冲量落地后冻结，动画播完再结算。默认不走这里。
+		_impact_pending.append([a, b])
+		if not _impact_frozen and _freeze_delay <= 0:
+			_freeze_delay = FREEZE_DELAY_STEPS # **不在这里 set_active**，理由见 FREEZE_DELAY_STEPS 的注释
+			_freeze_actor = a
+		return
+	# 2. 默认路径：碰撞流畅度优先，伤害立即结算；棋子继续运动
+	var worst := maxi(_exchange(a, b), _exchange(b, a))
+	_shake_for_damage(worst)
 
 
 ## 把 amount 点伤害打到 defender 身上。**伤害去向的唯一出口**（碰撞与 ZOC 共用）。
-## 按三档表：先扣角色血量（下限 0），扣不完的转给归属方；已是薄弱点（hp == 0）则全额转移。
-## 返回实际施加的伤害量（含溢出的部分）。
+##
+## 2026-12-14 口径：
+##   · 角色还有血：扣角色血；**造成 0 血那一下的溢出丢弃**。
+##   · 角色已 0 血：伤害不再扣角色，也不当场扣归属方；进入**该棋子所属归属方**的待结算池，
+##     回合末统一打到归属方血量上。
+##   · 碰撞 / ZOC / 技能都走同一条路，不再区分来源（技能伤害以后也接这里）。
+## 返回本次实际“落地”的伤害量：扣血时 = 扣掉的血量；0 血时 = 进入待结算池的伤害。
 func _apply_damage_to(defender: RigidBody2D, amount: int) -> int:
 	if amount <= 0:
 		return 0
+	if defender.hp <= 0:
+		add_owner_pending_damage(defender.owner_id, amount)
+		return amount
 	var absorbed: int = mini(amount, defender.hp)
 	defender.hp -= absorbed
-	var overflow := amount - absorbed
-	if overflow > 0:
-		damage_owner(defender.owner_id, overflow)
-	return amount
+	return absorbed
 
 
 ## attacker 打 defender 一次。伤害 = 攻击方 atk × 倍率（倍率目前恒为 1，克制已屏蔽）。
@@ -517,9 +664,11 @@ func _exchange(attacker: RigidBody2D, defender: RigidBody2D) -> int:
 # 规则见 [10-turn PRD 功能 5]。要点：
 #   · **单向伤害**：只有目标掉血，本方一概不掉
 #   · 从**本回合发射的那枚棋子**的控制域出发挑目标
-#   · 优先挑被本方**最多**控制域交叠的敌方（≥2 个即**围攻**）；没有围攻则挑最近的那个
+#   · 优先挑被本方**最多**控制域交叠的敌方；2 枚=夹击，3 枚=围攻
+#   · **基础倍率统一 1×**：夹击/围攻只影响选靶优先级与数量，不额外乘伤害；
+#     倍率由卡牌负责（2026-12-14 用户决定）
 #   · **每回合只结算一个目标**
-#   · 伤害 = **所有罩住目标的本方棋子的 atk 之和**（2026-10-12 决定）
+#   · 伤害 = **所有罩住目标的本方棋子的 atk 之和**
 #   · 角色与召唤物**一视同仁**（召唤物也有控制域）
 #
 # 触发点：`MOTION` 结束时（全场静止后的一次性收口）。没有发射就没有行动角色，也就没有 ZOC。
@@ -575,7 +724,7 @@ var _zoc_coverers: Array[Node2D] = []
 ## 步骤（2026-10-12 用户明确）：
 ##   1. 以**刚发射过的那枚棋子**（行动角色）的控制域为主
 ##   2. 逐个看我方**所有**棋子的控制域，统计每个敌方被几枚交叠
-##   3. 优先挑交叠最多的（≥2 枚即**围攻**）；数目相同时挑离行动角色最近的
+##   3. 优先挑交叠最多的（2 枚=夹击，3 枚=围攻）；数目相同时挑离行动角色最近的
 ##   4. 没有交叠就没检测到
 func detect_zoc() -> bool:
 	_zoc_target = null
@@ -799,6 +948,11 @@ func _on_aim_state_changed(_state: int) -> void:
 func _update_button() -> void:
 	if _end_turn_button == null:
 		return
+	if match_over:
+		_end_turn_button.disabled = true
+		_end_turn_button.text = "对局结束"
+		_end_turn_button.modulate = Color.WHITE
+		return
 	# 我的回合和移动碰撞期间都能点。点了只是记下意愿，不会立刻切阶段
 	_end_turn_button.disabled = phase != Phase.PLAYER_TURN and phase != Phase.MOTION
 	var launch_ready := false
@@ -811,8 +965,12 @@ func _update_button() -> void:
 
 
 func _update_label() -> void:
-	if _phase_label != null:
-		_phase_label.text = str(PHASE_NAMES.get(phase, "?"))
+	if _phase_label == null:
+		return
+	if match_over:
+		_phase_label.text = "MATCH_END 对局结束\n%s" % ("平局" if winner == -1 else "%s胜" % OWNER_NAMES[winner])
+		return
+	_phase_label.text = str(PHASE_NAMES.get(phase, "?"))
 
 
 # ---------- 归属方血量显示 ----------
@@ -828,6 +986,10 @@ func _on_owner_hp_changed(_owner_id: int, _hp: int) -> void:
 	_update_owner_hp_label()
 
 
+func _on_owner_pending_damage_changed(_owner_id: int, _amount: int) -> void:
+	_update_owner_hp_label()
+
+
 func _update_owner_hp_label() -> void:
 	if _owner_hp_label == null or not is_instance_valid(_owner_hp_label):
 		return
@@ -835,13 +997,17 @@ func _update_owner_hp_label() -> void:
 	var any_zero := false
 	for i in owner_hp.size():
 		var who: String = OWNER_NAMES[i] if i < OWNER_NAMES.size() else "归属方 %d" % i
-		lines.append("%s  %d / %d" % [who, owner_hp[i], owner_max_hp])
+		var pending: int = owner_pending_damage[i] if i < owner_pending_damage.size() else 0
+		var pending_text := "  待结算 %d" % pending if pending > 0 else ""
+		lines.append("%s  %d / %d%s" % [who, owner_hp[i], owner_max_hp, pending_text])
 		if owner_hp[i] <= 0:
 			any_zero = true
+	if match_over:
+		lines.append("对局结束：%s" % ("平局" if winner == -1 else "%s胜" % OWNER_NAMES[winner]))
 	_owner_hp_label.text = "\n".join(lines)
 	# 有一方归零就整体标红。**逐行上色做不到**（一个 Label 只有一个颜色），
 	# 要分色得拆成两个标签或换 RichTextLabel —— 那是最终 UI 的事，等美术定。
-	_owner_hp_label.modulate = Color(1.0, 0.4, 0.4) if any_zero else Color.WHITE
+	_owner_hp_label.modulate = Color(1.0, 0.4, 0.4) if any_zero or match_over else Color.WHITE
 
 
 ## 全场静止：所有棋子的线速度与角速度各自低于阈值，且连续 N 个物理帧都如此。

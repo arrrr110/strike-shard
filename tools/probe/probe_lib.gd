@@ -82,7 +82,7 @@ static func charge_to_reach(actor: RigidBody2D, target: RigidBody2D, arrive_spee
 ##
 ## **为什么不模拟鼠标点击**：无头环境没有真鼠标（`get_global_mouse_position()` 固定返回
 ## 一个假位置，而且 `Input.parse_input_event()` 也改不动它，实测）。方向与蓄力直接写死，
-## 探针验的是「发射 → 碰撞 → 冻结 → 伤害」这条链，不是鼠标手感。
+## 探针验的是「发射 → 碰撞 → 伤害」这条链，不是鼠标手感。
 static func launch(turn: Node, actor: RigidBody2D, aim_at: Vector2, charge: float) -> bool:
 	turn.launch(actor, aim_at, charge)
 	return actor.locked

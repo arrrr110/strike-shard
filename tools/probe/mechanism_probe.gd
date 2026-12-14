@@ -1,6 +1,6 @@
 extends SceneTree
 
-## 机制回归探针：把"发射 → 碰撞 → 冻结 → 伤害 → 抖动 → ZOC → 收尾"整条链跑一遍，
+## 机制回归探针：把"发射 → 碰撞 → 伤害 → 抖动 → ZOC → 收尾"整条链跑一遍，
 ## 顺带检查 UI 接线。**这是这个项目唯一一个不依赖 Agent 的机制验证** ——
 ## 你或任何 Agent 改完 `scripts/` 之后跑 `bash tools/verify.sh`，看它输出「0 项失败」。
 ##
@@ -11,7 +11,7 @@ extends SceneTree
 ##     阈值改了探针自动跟着走。
 ##
 ## 判据不看速度快照（那一帧取样会骗人），看真凭实据：
-## 冻结 = 速度不为零、位置却一动不动；伤害 = 敌方血量真的掉了。
+## 碰撞不暂停 = 全程没有 `_impact_frozen`；伤害 = 敌方血量真的掉了；抖动 = 相机真的抖了。
 ##
 ## 跑法：`bash tools/verify.sh`（它负责拷副本、找 Godot、传退出码）
 
@@ -39,12 +39,10 @@ var _fails: Array[String] = []
 var _skips: Array[String] = []
 
 # 观察到的
-var _prev_frozen := false
-var _freeze_at := -1.0
-var _thaw_at := -1.0
-var _freeze_dead_frames := 0
-var _freeze_drift := 0.0          # 冻结生效**之后**的最大位移
-var _freeze_speed_seen := false   # 冻着却有速度 —— 证明物理真被停，不是本来就没动
+var _saw_freeze := false
+var _damage_at := -1.0
+var _hit_pos := Vector2.ZERO
+var _target_moved_after_hit := 0.0
 var _hp_before: Dictionary = {}
 var _damaged: Array[String] = []
 var _shake_events: Array = []
@@ -52,8 +50,6 @@ var _shaking := false
 var _shake_at := -1.0
 var _phase_flips_during_shake := 0
 var _last_phase := -1
-var _resumed_at := -1.0
-var _target_pos_prev := Vector2.ZERO
 
 # 敌方回合（bot）
 var _saw_enemy_turn := false
@@ -142,7 +138,6 @@ func _layout() -> void:
 		return
 	_actor = lane[0]
 	_target = lane[1]
-	_target_pos_prev = _target.global_position
 	print("  行动角色 %s @ %s → 目标 %s @ %s"
 			% [_actor.name, str(_actor.global_position.round()),
 			   _target.name, str(_target.global_position.round())])
@@ -169,29 +164,23 @@ func _wait_turn() -> void:
 
 
 func _observe() -> void:
-	var frozen: bool = _flow.get("_impact_frozen")
+	if bool(_flow.get("_impact_frozen")):
+		_saw_freeze = true
 	var shaking: bool = _camera.is_shaking()
 	var phase: int = _flow.phase
 	var tpos: Vector2 = _target.global_position
 
-	if frozen and _freeze_at < 0.0:
-		_freeze_at = _now
-		print("\n-- 撞上了（t=%.3fs）--" % _now)
-	elif frozen:
-		_freeze_dead_frames += 1
-		_freeze_drift = maxf(_freeze_drift, tpos.distance_to(_target_pos_prev))
-		if _target.linear_velocity.length() > 1.0:
-			_freeze_speed_seen = true
-	elif _freeze_at > 0.0 and _thaw_at < 0.0:
-		_thaw_at = _now
-		for p in get_nodes_in_group(Lib.PIECES_GROUP):
-			if p.hp < int(_hp_before.get(p.name, p.hp)):
-				_damaged.append(p.name)
-		print("  解冻（t=%.3fs，冻了 %.3fs）：掉血的是 %s"
-				% [_now, _now - _freeze_at, ", ".join(_damaged) if _damaged.size() > 0 else "（无人）"])
-
-	if _thaw_at > 0.0 and _resumed_at < 0.0 and tpos.distance_to(_target_pos_prev) > 0.5:
-		_resumed_at = _now
+	# 伤害是否已经落地（看血量变化）
+	for p in get_nodes_in_group(Lib.PIECES_GROUP):
+		if p.hp < int(_hp_before.get(p.name, p.hp)) and not _damaged.has(p.name):
+			_damaged.append(p.name)
+	if _damaged.size() > 0 and _damage_at < 0.0:
+		_damage_at = _now
+		_hit_pos = tpos
+		print("\n-- 碰撞结算（t=%.3fs）：掉血的是 %s --"
+				% [_now, ", ".join(_damaged)])
+	if _damage_at > 0.0:
+		_target_moved_after_hit = maxf(_target_moved_after_hit, tpos.distance_to(_hit_pos))
 
 	if shaking and not _shaking:
 		_shaking = true
@@ -205,24 +194,21 @@ func _observe() -> void:
 	if shaking and _last_phase >= 0 and phase != _last_phase:
 		_phase_flips_during_shake += 1
 	_last_phase = phase
-	_target_pos_prev = tpos
 
-	if _resumed_at > 0.0 and phase == 1 and _shake_events.size() > 0:
+	if _damage_at > 0.0 and _shake_events.size() > 0 and phase == 1:
 		_judge()
 		_goto(St.BUTTONS)
 
 
 func _judge() -> void:
 	print("\n-- 判定 --")
-	_check(_freeze_at > 0.0, "发生了碰撞冻结")
-	_check(_thaw_at > _freeze_at, "冻结正常结束（冻了 %.3fs）" % (_thaw_at - _freeze_at))
-	_check(_freeze_speed_seen and _freeze_drift == 0.0,
-			"冻结期间物理真停了：速度不为零、位置零漂移（最大 %.6f px）" % _freeze_drift)
-	_check(_damaged.size() > 0, "解冻时结算了伤害（掉血：%s）"
+	_check(not _saw_freeze, "碰撞全程没有暂停物理（未进入冻结）")
+	_check(_damaged.size() > 0, "碰撞结算了伤害（掉血：%s）"
 			% (", ".join(_damaged) if _damaged.size() > 0 else "无"))
-	_check(_resumed_at > 0.0, "解冻后运动照常继续")
+	_check(_target_moved_after_hit > 1.0,
+			"碰撞后目标继续运动（被撞飞 %.2f px）" % _target_moved_after_hit)
 	_check(_shake_events.size() > 0, "伤害落地时抖了（%d 次）" % _shake_events.size())
-	_check(_shake_at >= _thaw_at, "抖动在解冻之后")
+	_check(_shake_at >= _damage_at, "抖动在伤害落地之后")
 	_check(_phase_flips_during_shake == 0,
 			"抖动期间阶段机没翻页（翻了 %d 次）" % _phase_flips_during_shake)
 

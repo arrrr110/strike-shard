@@ -83,16 +83,16 @@ func _draw_piece_hp() -> void:
 		var hp: int = piece.hp
 		var max_hp: int = piece.max_hp
 		# 只显示当前血量，不显示上限（用户要求）
-		var label := "薄弱点" if hp <= 0 else str(hp)
+		var label := "0" if hp <= 0 else str(hp)
 		var color := Color(0.92, 0.92, 0.92)
 		if hp <= 0:
-			color = Color(1.0, 0.35, 0.35) # 薄弱点：显眼地标出来
+			color = Color(1.0, 0.35, 0.35) # 0 血：显眼地标出来
 		elif float(hp) <= float(max_hp) * 0.34:
 			color = Color(1.0, 0.78, 0.3)
 
 		var pos: Vector2 = piece.global_position + piece_label_offset
 		# 第一行：类型 + 攻击力。颜色**跟着血量走**（用户要求"和血量一致"），
-		# 所以薄弱点时两行一起变红，低血时一起变黄。
+		# 所以 0 血时两行一起变红，低血时一起变黄。
 		var tag := "%s %d" % [TYPE_NAMES[piece.role_type], piece.atk]
 		_draw_centered(tag, pos - Vector2(0.0, font_size + 2.0), color)
 		# 第二行：血量

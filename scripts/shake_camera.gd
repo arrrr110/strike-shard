@@ -34,7 +34,7 @@ enum Level { MILD, SEVERE, DESTRUCTIVE }
 @export_group("伤害 → 档位")
 ## 打出这么多伤害就升档。规则层只播报"掉了多少血"，抖多狠由这里决定 ——
 ## 规则层不认识"轻微/严重/毁灭"。默认值对齐当前的占位数值（`atk = 10`、`max_hp = 70`）：
-## 单次普通碰撞（10）＝ 严重；围攻叠加、或薄弱点全额转给归属方（≥ 20）＝ 毁灭。
+## 单次普通碰撞（10）＝ 严重；围攻叠加、或 0 血角色受到的伤害进入待结算池（≥ 20）＝ 毁灭。
 @export_range(1, 500, 1) var severe_at: int = 10
 @export_range(2, 500, 1) var destructive_at: int = 20
 

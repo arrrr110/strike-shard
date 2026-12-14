@@ -1,12 +1,13 @@
 # 技能系统 技术方案
 
-> 模块：`35-skill` ｜ 状态：**设计储备（未实现）** ｜ 创建/最近修订：2026-12-06
+> 模块：`35-skill` ｜ 状态：**设计储备（未实现）** ｜ 创建/最近修订：2026-12-14
 > 需求见 [PRD.md](PRD.md) ｜ 代码状态：**一行都没有**
 >
-> **2026-12-06 规则修订（覆盖本文所有「失能」表述）**
+> **2026-12-14 规则修订（覆盖本文所有「失能 / 攻击方归属方」表述）**
 > - 3 枚角色永不退场；`hp == 0` **不失能**，技能/被动不关闭，仍提供 ZOC。
-> - 0 血角色受到的**碰撞伤害**计入攻击方归属方头像攻击力；ZOC/技能伤害是否计入**待定**。
+> - 0 血角色受到的**任意攻击**（碰撞/ZOC/技能）进入**该棋子所属归属方**的待结算池；回合末统一结算。
 > - **不再有「失能取消未结算效果」**；实现技能时不要引入 `disabled` 开关。
+> - ZOC 基础伤害统一 1×；倍率由卡牌负责。
 > - 下文 2026-11-02 的失能机制保留作历史，现行规则以本节为准。
 >
 > 本文所有类名、文件、函数名**都还不存在**。它们是为实现预锁的形状，
@@ -19,8 +20,8 @@
 | 技能运行时 | 无 | `SkillRuntime` + `SkillInstance` |
 | 卡牌入口 | `game_flow.gd` 的 `play_card()` / `load_card()` 空方法 | 挂载/激活技能 |
 | 碰撞顺序 | `_end_freeze()` 里先 `_exchange(a,b)` 再 `_exchange(b,a)` | 激活 → 碰撞 → 结算 |
-| 伤害去向 | `_apply_damage_to()` 把溢出转给归属方（旧规则） | `hp > 0` 立即扣；`hp == 0` 时**碰撞伤害**转成**攻击方归属方**的头像攻击力，`TURN_END` 双方各自结算；ZOC/技能伤害是否计入待定 |
-| 0 血 | 旧「薄弱点」全功能可用；2026-11-02 曾改为失能 | **0 血不失能**：技能/被动不关闭、**仍提供 ZOC**、可发射；碰撞伤害计入攻击方归属方头像攻击力 |
+| 伤害去向 | `_apply_damage_to()` 把溢出转给归属方（旧规则） | `hp > 0` 立即扣；`hp == 0` 时**任意攻击**进入**该棋子所属归属方**的待结算池，回合末统一结算 |
+| 0 血 | 旧「薄弱点」全功能可用；2026-11-02 曾改为失能 | **0 血不失能**：技能/被动不关闭、**仍提供 ZOC**、可发射；0 血受任意攻击进入所属归属方待结算池 |
 | 周期 | 5 阶段；无 `MATCH_START`、无回合计数、敌方回合无独立 `TURN_END` | `MATCH_START` / `TURN_START(owner)` / `TURN_END(owner)`；`TURN_END` 双方各自结算攻击力 |
 | 事件 | 无（只有信号与直接调用） | 最小事实/修正/结果事件 |
 
@@ -144,7 +145,7 @@ class DamageIntent:
 `source_kind` 是必须的：没有它，#3 会把 ZOC 伤害也钳成 1，#5 会把围攻也免疫掉。
 当前 `_apply_damage_to()` 是碰撞与 ZOC 的共用出口，实现时先在这里接意图。
 
-### 3.3 归属方头像攻击力
+### 3.3 归属方待结算伤害
 
 `apply_damage(intent)` 的行为（目标形态）：
 
@@ -152,42 +153,39 @@ class DamageIntent:
 if target.hp > 0:
     absorbed = min(amount, target.hp)
     target.hp -= absorbed
-    # 造成失能的那一下，超出部分丢弃
+    # 造成 0 血的那一下，超出部分丢弃
 else:
-    # 目标已失能：伤害转成攻击方归属方的一次性头像攻击力
-    attacker_owner.owner_attack_power += amount
+    # 目标已 0 血：任意攻击伤害进入它所属归属方的待结算池
+    owner_pending_damage[target.owner_id] += amount
 ```
 
-- `owner_attack_power` 是 **owner 级、一次性**状态（建议与 `owner_hp` 放在一起），
-  不是某个技能或棋子的状态。多个失能角色/多次攻击的伤害汇总到同一个头像。
-- **攻击力只是结算形式/表演**：唯一用途是回合末扣对方归属方血量；它不是可消费资源，
-  不能拿来做别的用途，也不改变角色 `atk`。
-- 只有「敌方对已失能角色」的伤害计入；友方伤害、造成失能那一下的超出部分不计入。
-- **每次 `TURN_END` 的最后**（回合结束技能之后）：双方各自把攻击力打到**对方归属方**，
-  各打各的、不抵消：
+- `owner_pending_damage` 是 **owner 级、一次性**状态（建议与 `owner_hp` 放在一起），
+  索引 = **承受伤害的归属方**，不是攻击方。同一归属方多个 0 血角色/多次攻击的伤害汇总到同一个池。
+- **待结算伤害只是结算形式/表演**：唯一用途是回合末扣自己的归属方血量；它不是可消费资源。
+- 只有「敌方对 0 血角色」的任意攻击计入；友方伤害、造成 0 血那一下的超出部分不计入。
+- **每次回合末**（回合结束技能之后）：先快照双方的待结算池，再各自打到自己的归属方血量上，
+  随后清零；双方都结算完再检查胜负，同时归零 = 平局：
 
   ```gdscript
-  var to_0 := owner_attack_power[1]   # 敌方攻击力打我方
-  var to_1 := owner_attack_power[0]   # 我方攻击力打敌方
-  owner_hp[0] -= to_0
-  owner_hp[1] -= to_1
-  owner_attack_power = [0, 0]
+  var pending := owner_pending_damage.duplicate()
+  owner_pending_damage = [0, 0]
+  owner_hp[0] -= pending[0]
+  owner_hp[1] -= pending[1]
   # 双方都结算完再检查胜负；同时归零 = 平局
   ```
 
-- 进入攻击力的数值是**技能修正后的最终伤害**；被 `damage_prevented` 的伤害不计入。
-- 不要立即调用 `damage_owner()`；当前代码的即时溢出是待改行为。
+- M0-1 已在 `game_flow.gd` 落地这套逻辑；动效/表演留给后期。
 
 ### 3.4 0 血与取消（2026-12-06 修订）
 
 - **0 血不失能**：技能、被动、ZOC 覆盖都不关闭；不要引入 `disabled` 开关。
 - 已登记的**伤害修正**在碰撞阶段已经生效，不回滚。
 - **不再有「失能取消未结算 `Activation`」**；2026-11-02 的这条规则作废。
-- 0 血角色受到的**碰撞伤害**计入**攻击方归属方**的 `owner_attack_power`；
-  ZOC/技能伤害是否计入待定。
+- 0 血角色受到的**任意攻击**进入**该棋子所属归属方**的 `owner_pending_damage`；
+  回合末统一结算。
 - **ZOC**：0 血角色仍算 `coverers_of` 的成员，也仍可作为 ZOC 目标；
-  对它的 ZOC 伤害是否计入攻击力待定。
-- 日志不再发 `skill_cancelled`（原因 `disabled`）；只保留 `owner_attack_power_gained`。
+  对它的 ZOC 伤害同样进入其所属归属方待结算池。
+- 日志不再发 `skill_cancelled`（原因 `disabled`）；只保留 `owner_pending_damage_changed`/`owner_damage_settled`。
   （金额、攻击方 owner、来源）。
 
 ## 4. 周期调度
@@ -251,8 +249,8 @@ func execute(_ctx: SkillContext) -> Array[GameEvent]: ...
   不存 `Node` 引用。否则 `_impact_pending` 那种"过不了网线"的债会再来一遍。
 - **种子随机**：所有随机效果走注入的 RNG；同一 seed = 同一结果。
 - **回合驱动**：延迟效果不用 `Timer` / 真实时间；用 `Schedule`。
-- **攻击力的状态**：`owner_attack_power` 是 owner 级纯数据，跟 `owner_hp` 一起进入快照；
-  每次 `TURN_END` 双方各自结算后清零，避免跨回合重复攻击。
+- **待结算伤害的状态**：`owner_pending_damage` 是 owner 级纯数据，索引 = 承受伤害的归属方，
+  跟 `owner_hp` 一起进入快照；每次回合末结算后清零，避免跨回合重复扣血。
 - **快照**：`snapshot()` 存计数器、待发标记、层数、到期回合；
   不存节点、不存闭包。
 - **事件日志**：`skill_*` / `damage_*` 事件本身就是回放轨迹，也是玩家战报的来源。
@@ -264,10 +262,10 @@ func execute(_ctx: SkillContext) -> Array[GameEvent]: ...
 | `game_flow.gd:469` `_resolve_collision` | 直接记 `_impact_pending` | 先发 `collision_fact`，再判断伤害资格 |
 | `game_flow.gd:654` `_on_piece_bumped` | 只保留行动角色 × 敌方 | 拆成事实层与资格层；去重在事实层完成 |
 | `game_flow.gd:710` `_end_freeze` | 先 `_exchange(a,b)` 再 `_exchange(b,a)` | 主动方激活 → 被动方激活 → 双向碰撞 → 结算 |
-| `game_flow.gd:484` `_apply_damage_to` | 溢出转给归属方 | 接 `DamageIntent`；`hp > 0` 立即扣，`hp == 0` 加到**攻击方归属方**的 `owner_attack_power`；造成失能那一下超出部分丢弃 |
-| `game_flow.gd:245` `_enter` | 阶段进入 | 发 `TURN_START` / `TURN_END`，驱动 `Schedule`；`TURN_END` 双方各自结算攻击力；**补敌方回合结束钩子** |
-| `game_flow.gd:389` `reset_match` | 复位血量与回合状态 | 同时清零 `owner_attack_power` 与技能状态 |
-| `game_flow.gd:797` `_update_owner_hp_label` | 只在 `owner_hp_changed` 时刷 | 攻击力结算后触发一次刷新；头像上的攻击力另做显示，不改归属方血量 |
+| `game_flow.gd:484` `_apply_damage_to` | 已改为 0 血伤害进 `owner_pending_damage` | 接 `DamageIntent`；`hp > 0` 立即扣，`hp == 0` 加到**该棋子所属归属方**的 `owner_pending_damage`；造成 0 血那一下超出部分丢弃 |
+| `game_flow.gd:245` `_enter` | 阶段进入 | 发 `TURN_START` / `TURN_END`，驱动 `Schedule`；回合末结算双方 `owner_pending_damage`（M0-1 已有钩子，正式 `TURN_END(owner=1)` 后补） |
+| `game_flow.gd:389` `reset_match` | 复位血量与回合状态 | 同时清零 `owner_pending_damage` 与技能状态 |
+| `game_flow.gd:797` `_update_owner_hp_label` | 已显示待结算伤害 | 结算动效落地后改为头像/武器演出 |
 | `game_flow.gd:445` / `451` | `play_card` / `load_card` 空方法 | 手动激活 / 挂载技能 |
 | `player.gd:153` `reset_to_home` | 复位位置/血量/atk | 全局技能重排位置的参照；同时清空技能状态 |
 | `player.gd:184` `_on_body_entered` | 过滤墙壁后发 `bumped` | 保留；确保事实层能拿到友方/被撞方的碰撞 |
@@ -294,15 +292,14 @@ func execute(_ctx: SkillContext) -> Array[GameEvent]: ...
 - 主动方技能先于被动方；同阵营按 priority/card_index/mount_seq。
 - #3 只钳碰撞，不钳 ZOC；#5 只挡自己受到的伤害。
 - 第三层 #5 的伤害照常结算；下一次碰撞免疫并发 `damage_prevented`。
-- 宿主失能后，未结算效果取消；已应用的伤害修正不回滚。
-- **失能角色仍可被碰撞/围攻**；伤害当场不扣归属方血，而是计入**攻击方归属方**的
-  `owner_attack_power`。
-- **造成失能的那一下**超出部分丢弃，不计入攻击力；之后的伤害才计入。
-- 攻击力只由**敌方对已失能角色**的伤害累积；友方伤害/自伤不计入。
-- `TURN_END` 双方各自把攻击力打到对方：10 vs 4 → 敌方 -10、我方 -4；
-  结算后双方清零；玩家回合与敌方回合都要结算；结算在回合结束阶段的最后；
-  **同时归零 = 平局**。
-- 失能角色不提供 ZOC（不算覆盖者），但可作为 ZOC 目标；围攻伤害给攻击方归属方充能。
+- **0 血不关闭技能**；不再有「宿主失能后取消未结算效果」（2026-12-06 取消失能）。
+- **0 血角色仍可被碰撞/围攻**；受到的**任意攻击**进入**该棋子所属归属方**的
+  `owner_pending_damage`。
+- **造成 0 血的那一下**超出部分丢弃，不计入待结算池；之后的攻击才计入。
+- 待结算伤害只由**敌方对 0 血角色**的攻击累积；友方伤害/自伤不计入。
+- **回合末**各归属方把自己的待结算伤害打到自己血量上；双方各自结算；
+  **同时归零 = 平局**。M0-1 已落地逻辑。
+- **0 血角色仍提供 ZOC**（算覆盖者），也可作为 ZOC 目标；ZOC 伤害同样进入其所属归属方待结算池。
 - #4 只在"下一次我方 TURN_START"触发，不在敌方回合触发。
 - #6 的任何输出都通过不重叠校验；同 seed 同结果。
 - `bash tools/verify.sh` 仍为退出码 0（改 `scripts/` 后必须跑）。
@@ -384,23 +381,23 @@ func restore(_data: Dictionary) -> void: pass
 | 位置 | 变更 |
 | --- | --- |
 | `_on_piece_bumped` | 先发 `collision_fact`（去重后），再判断伤害资格；#5 听事实层 |
-| `_apply_damage_to` | 先问 `runtime.modify_damage(intent)`（#3/#5），再落血；`hp == 0` 时把伤害加到**攻击方归属方**的 `owner_attack_power`；造成失能那一下超出部分丢弃 |
+| `_apply_damage_to` | 先问 `runtime.modify_damage(intent)`（#3/#5），再落血；`hp == 0` 时把伤害加到**该棋子所属归属方**的 `owner_pending_damage`；造成 0 血那一下超出部分丢弃 |
 | `_end_freeze` | 保持现有解冻/结算节奏；技能激活/结算按 35-skill 的顺序接入 |
-| `_enter(TURN_END)` + 敌方回合结束 | 先结算回合结束技能，**最后**双方各自结算 `owner_attack_power`；同时归零 = 平局 |
+| `_enter(TURN_END)` + 敌方回合结束 | 先结算回合结束技能，**最后**各归属方结算自己的 `owner_pending_damage`；同时归零 = 平局 |
 | `play_card` / `load_card` | 手动激活 / 挂载技能；第一切片先加一个调试入口 |
 | `player.gd` | `mounted_skills` 列表 + 稳定宿主 id；全局技能重排时复用 `reset_to_home` |
 
-> **敌方回合结束钩子**是第一切片的一部分：当前 `ENEMY_TURN` 直接回 `TURN_START`，
-> 若不补这个钩子，「每回合末」会漏掉敌方回合。
+> **敌方回合结束钩子**已由 M0-1 补上（`ENEMY_TURN → TURN_START` 时结算）；正式
+> `TURN_END(owner=1)` 等技能周期模型再升级。
 
 ### 11.4 第一切片行为
 
 - **#1**：手动激活 → 改 `atk` / `hp` → `skill_triggered` + `stat_changed` 事件。
-- **#3**：碰撞伤害意图 → 总伤害钳到 1 → `damage_modified`；失能后关闭。
+- **#3**：碰撞伤害意图 → 总伤害钳到 1 → `damage_modified`；**0 血不关闭**。
 - **#5**：敌方棋子碰撞事实 +1 层；3 层后护盾待发；下一次伤害意图取消 →
   `damage_prevented`；层数清零。
-- **归属方攻击力**：敌方打失能角色的伤害计入攻击方 `owner_attack_power`；
-  `TURN_END` 最后双方各自把攻击力打到对方，随后清零。
+- **归属方待结算伤害**：敌方打 0 血角色的任意攻击进入该棋子所属归属方的
+  `owner_pending_damage`；回合末各归属方结算自己的待结算伤害，随后清零。
 - **日志**：`BattleLog` 收集事件；headless 断言事件序列与 HP。
 
 ### 11.5 明确不做
@@ -415,11 +412,11 @@ func restore(_data: Dictionary) -> void: pass
 
 - `--headless --fixed-fps 60` 探针：
   - #1 数值与事件；
-  - #3 伤害钳制、失能后关闭；
+  - #3 伤害钳制、0 血仍参与；
   - #5 三层、待发、免疫、清零；
-  - 失能伤害 → 攻击方 `owner_attack_power`；造成失能那一下不计入；
-  - `TURN_END` 双方各打各的；10 vs 4 → 敌方 -10、我方 -4；同时归零 = 平局；
-  - 攻击力清零；敌方回合结束也结算。
+  - 0 血任意攻击 → 其所属归属方 `owner_pending_damage`；造成 0 血那一下不计入；
+  - 回合末各归属方结算自己的待结算伤害；同时归零 = 平局；
+  - 待结算池清零；敌方回合结束也结算。
 - 改 `scripts/` 后跑 `bash tools/verify.sh`。
 
 ### 11.7 第一切片先用的默认口径
@@ -440,3 +437,4 @@ func restore(_data: Dictionary) -> void: pass
 | 2026-11-02（实现架构） | 补第一切片：文件落点、`Skill`/`GameEvent` 契约、`game_flow` 接缝、#1/#3/#5、归属方攻击力累积与双方 `TURN_END` 结算；明确不做 #2/#4/#6 | 让契约先落代码，而不是继续加规则 |
 | 2026-11-12 | 补 `SkillInstance.origin`（`innate` / `card` / `summon`）：角色固有特性在开战时以 `origin = innate` 挂载，复用同一套技能契约 | 角色池/构筑专题与技能系统对齐 |
 | **2026-12-06** | **取消失能**：0 血仍全功能、技能不关闭、仍提供 ZOC；只有碰撞伤害计入攻击方归属方头像攻击力（ZOC/技能伤害待定）；删除失能取消与 `disabled` 日志 | 用户确认围攻核心；技能实现按 0 血全功能重写 |
+| **2026-12-14** | **0 血任意攻击进入该棋子所属归属方待结算池；ZOC 基础 1×；M0-1 已落地** | 用户确认归属方血量只在自己棋子 0 血后被攻击时积累；倍率交给卡牌 |
