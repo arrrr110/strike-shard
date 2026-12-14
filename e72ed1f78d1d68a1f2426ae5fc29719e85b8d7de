@@ -1,0 +1,43 @@
+design/TODO.md
+  8eb9b4d6f01feb11 109-112
+scripts/debug_panel.gd
+  8eb9b4d6f01feb11 1-354
+scripts/hp_overlay.gd
+  8eb9b4d6f01feb11 25-26,40-46,58-59,88-115
+design/README.md
+  8eb9b4d6f01feb11 11,29-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "e72ed1f78d1d68a1f2426ae5fc29719e85b8d7de",
+  "prompts": {
+    "8eb9b4d6f01feb11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d555dc8-2ee0-4e0e-bd2a-4676509ebb8a",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 423,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/TODO.md": {
+          "accepted_lines": 15
+        },
+        "scripts/debug_panel.gd": {
+          "accepted_lines": 354
+        },
+        "scripts/hp_overlay.gd": {
+          "accepted_lines": 43
+        },
+        "design/README.md": {
+          "accepted_lines": 11
+        }
+      }
+    }
+  }
+}
