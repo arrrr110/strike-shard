@@ -81,6 +81,9 @@ var hp: int = 0
 @export var max_lock_time: float = 6.0
 
 @export_group("贴图倾斜（不倒翁）")
+## 是否启用碰撞自转驱动的倾斜。**2026-12-15 用户实测后先关（默认 false）**：
+## 底座 + 新棋子形象下观感不好；参数与逻辑保留，想再试时在编辑器里勾上即可。
+@export var tilt_enabled: bool = false
 ## 每 1 rad/s 自转对应多少弧度倾斜。
 ## 0.40 是实测扫出来的：一次像样的偏心碰撞自转峰值 5.29 rad/s，
 ## 撞完到贴图跟上要几帧、期间自转已在按 1.0/s 衰减，各档实测倾斜峰值：
@@ -133,13 +136,20 @@ var home_atk := 0
 var home_zoc_radius := 60.0
 var aim_dir := Vector2.UP      # 发射方向（单位向量）。鼠标压在棋子中心时保留上一次的值
 
-@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
-@onready var aura_material: ShaderMaterial = sprite.material as ShaderMaterial
+## 角色本体贴图：player.tscn 里它挂在底座节点 base 下（base/AnimatedSprite2D），
+## mob.tscn 仍在根节点下。递归按名字找，兼容两种层级；改节点名时只改这里。
+@onready var sprite: AnimatedSprite2D = find_child("AnimatedSprite2D", true, false) as AnimatedSprite2D
+@onready var aura_material: ShaderMaterial = (sprite.material as ShaderMaterial) if sprite != null else null
 @onready var body_radius: float = _read_body_radius() # 预测路径要在棋盘内缩一个半径
 ## 撞墙的**有效**弹性：把球和墙两边的 bounce 都读出来，按 Godot 自己的规则合并。
 @onready var wall_bounce: float = _effective_bounce()
-@onready var sprite_base_rotation: float = sprite.rotation # 场景里设的基准朝向（Mob 被覆盖成 -90°）
-@onready var sprite_base_position: Vector2 = sprite.position
+@onready var sprite_base_rotation: float = sprite.rotation if sprite != null else 0.0 # 场景里设的基准朝向（Mob 被覆盖成 -90°）
+@onready var sprite_base_position: Vector2 = sprite.position if sprite != null else Vector2.ZERO
+## 底座贴图（可选，mob.tscn 没有）。**必须与角色贴图同为刚体的直接子节点**：
+## 跟着刚体的位置走，但视觉朝向不随刚体自转（在 _update_sprite_tilt 里抵消旋转）。
+@onready var base_sprite: Node2D = get_node_or_null("base") as Node2D
+@onready var base_origin_rotation: float = base_sprite.rotation if base_sprite != null else 0.0
+@onready var base_origin_position: Vector2 = base_sprite.position if base_sprite != null else Vector2.ZERO
 @onready var max_tilt: float = deg_to_rad(max_tilt_deg)
 @onready var line_2d := get_node_or_null("../AimLine") as Line2D
 @onready var idle_width: float = line_2d.width if line_2d != null else 1.0
@@ -779,13 +789,21 @@ func _update_sprite_tilt(delta: float) -> void:
 
 	# 顺时针（angular_velocity > 0）向右倾，逆时针向左倾；角度上限由 max_tilt 夹住。
 	# 倾斜方向不用随翻转取反：自转和前进方向本来就同源，翻转后依然是"朝前进方向倾"。
-	var target := clampf(angular_velocity * tilt_per_spin, -max_tilt, max_tilt)
-	# 指数平滑：帧率无关，且自带"回正时略有惯性"的不倒翁感
-	tilt = lerpf(tilt, target, 1.0 - exp(-tilt_stiffness * delta))
+	if tilt_enabled:
+		var target := clampf(angular_velocity * tilt_per_spin, -max_tilt, max_tilt)
+		# 指数平滑：帧率无关，且自带"回正时略有惯性"的不倒翁感
+		tilt = lerpf(tilt, target, 1.0 - exp(-tilt_stiffness * delta))
+	else:
+		tilt = 0.0
 
 	sprite.rotation = sprite_base_rotation - rotation + tilt
 	# 位置偏移也要抵消父节点旋转，否则贴图会绕着球心画一个 4px 的圈
 	sprite.position = sprite_base_position.rotated(-rotation)
+
+	# 底座不跟刚体自转（也不做不倒翁 tilt）：只抵消旋转，保持世界朝向恒定。
+	if base_sprite != null:
+		base_sprite.rotation = base_origin_rotation - rotation
+		base_sprite.position = base_origin_position.rotated(-rotation)
 
 func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	# 恒定减速（滚动阻力）：与速度无关，减到 0 就精确停住，不像阻尼那样留一条长尾

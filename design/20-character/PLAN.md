@@ -8,6 +8,11 @@
 >
 > **2026-12-14 修订**：`role_type` / 循环克制彻底删除；ZOC 半径统一为全局元规则
 > （不再作为角色差异化）；角色占位差异只用 `atk` / `max_hp`，机制差异留给固有特性与专属卡。
+>
+> **2026-12-14 插入 M1c 角色形象装载**：在卡牌/费用之前先把 4 个角色的 `SpriteFrames`
+> 接进 `CharacterDef`（`sprite_frames` / `visual_*` / 表现时长 / `portrait`）。
+> 用户负责在编辑器导入美术并填字段；`character_probe` 在 `sprite_frames != null` 时
+> 自动校验五个动画名与装载结果；`tools/gen_m1_data.gd` 不再覆盖已存在的 `.tres`。
 
 ## 1. 目标与非目标
 

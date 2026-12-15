@@ -34,6 +34,15 @@ func _initialize() -> void:
 
 	var defs: Array = []
 	for row in CHARACTERS:
+		var path := "res://data/characters/%s.tres" % String(row["id"])
+		# 已有文件不覆盖：用户可能已在编辑器里挂好 sprite_frames / 调好 visual_*。
+		# 需要重新生成占位数据时，先手动删除对应 .tres。
+		if FileAccess.file_exists(path):
+			var existing = load(path)
+			if existing != null:
+				defs.append(existing)
+				print("skip existing ", path)
+				continue
 		var def = def_script.new()
 		def.id = row["id"]
 		def.display_name = row["name"]
@@ -41,7 +50,6 @@ func _initialize() -> void:
 		def.atk = int(row["atk"])
 		def.max_hp = int(row["hp"])
 		def.card_index = int(row["order"])
-		var path := "res://data/characters/%s.tres" % String(row["id"])
 		var err := ResourceSaver.save(def, path)
 		if err != OK:
 			printerr("保存失败 %s：%s" % [path, error_string(err)])
@@ -57,25 +65,33 @@ func _initialize() -> void:
 		defs.append(loaded)
 		print("saved ", path)
 
-	var pool = pool_script.new()
-	for d in defs:
-		pool.characters.append(d)
-	var pool_err := ResourceSaver.save(pool, "res://data/character_pool.tres")
-	if pool_err != OK:
-		printerr("保存角色池失败：%s" % error_string(pool_err))
-		quit(1)
-		return
+	var pool_path := "res://data/character_pool.tres"
+	if FileAccess.file_exists(pool_path):
+		print("skip existing ", pool_path)
+	else:
+		var pool = pool_script.new()
+		for d in defs:
+			pool.characters.append(d)
+		var pool_err := ResourceSaver.save(pool, pool_path)
+		if pool_err != OK:
+			printerr("保存角色池失败：%s" % error_string(pool_err))
+			quit(1)
+			return
 
-	var roster = roster_script.new()
-	for id in [&"guardian", &"duelist", &"caster"]:
-		roster.player_ids.append(id)
-	for id in [&"support", &"guardian", &"duelist"]:
-		roster.enemy_ids.append(id)
-	var roster_err := ResourceSaver.save(roster, "res://data/rosters/debug_roster.tres")
-	if roster_err != OK:
-		printerr("保存阵容失败：%s" % error_string(roster_err))
-		quit(1)
-		return
+	var roster_path := "res://data/rosters/debug_roster.tres"
+	if FileAccess.file_exists(roster_path):
+		print("skip existing ", roster_path)
+	else:
+		var roster = roster_script.new()
+		for id in [&"guardian", &"duelist", &"caster"]:
+			roster.player_ids.append(id)
+		for id in [&"support", &"guardian", &"duelist"]:
+			roster.enemy_ids.append(id)
+		var roster_err := ResourceSaver.save(roster, roster_path)
+		if roster_err != OK:
+			printerr("保存阵容失败：%s" % error_string(roster_err))
+			quit(1)
+			return
 
-	print("M1a 数据生成完成")
+	print("M1a 数据生成完成（已有文件会跳过）")
 	quit(0)

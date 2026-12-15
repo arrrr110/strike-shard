@@ -2,10 +2,11 @@
 
 [ext_resource type="Script" uid="uid://blix3o11fdnmx" path="res://scripts/player.gd" id="1_5s88j"]
 [ext_resource type="Texture2D" uid="uid://bmkhrwc1bg5kk" path="res://dodge_the_creeps_2d_assets/Tiny Swords (Update 010)/Factions/Knights/Troops/Warrior/Red/Warrior_Red.png" id="3_2tqca"]
+[ext_resource type="Texture2D" uid="uid://bpcbrqiehwi2k" path="res://data/assets/bases/base_wood.png" id="3_427ck"]
 [ext_resource type="Texture2D" uid="uid://so36g277gk3u" path="res://dodge_the_creeps_2d_assets/Tiny Swords (Update 010)/Factions/Knights/Troops/Warrior/Yellow/Warrior_Yellow.png" id="4_5s88j"]
 [ext_resource type="Texture2D" uid="uid://ces30301qxilc" path="res://dodge_the_creeps_2d_assets/SS-TCG/zhangfei_spritesheet_16f.png" id="5_5s88j"]
-[ext_resource type="Texture2D" uid="uid://cwvgj1ns7ovah" path="res://dodge_the_creeps_2d_assets/SS-TCG/zhangfei_idle_sprite.png" id="5_36xh1"]
 [ext_resource type="Shader" uid="uid://o6rgf77pge1i" path="res://shaders/aura.gdshader" id="5_aura"]
+[ext_resource type="Texture2D" uid="uid://s38ats7g82jt" path="res://data/characters/visuals/silver_spear.png" id="5_isc1k"]
 [ext_resource type="Texture2D" uid="uid://bifcv5gsj1pgl" path="res://dodge_the_creeps_2d_assets/抠图需求 (1) (1).png" id="7_isc1k"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_5s88j"]
@@ -19,6 +20,17 @@ resource_local_to_scene = true
 shader = ExtResource("5_aura")
 shader_parameter/aura_width = 0.0
 shader_parameter/aura_color = Color(1, 1, 1, 1)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_6strp"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_427ck")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_36xh1"]
 atlas = ExtResource("3_2tqca")
@@ -75,10 +87,6 @@ region = Rect2(0, 0, 192, 192)
 [sub_resource type="AtlasTexture" id="AtlasTexture_lwhho"]
 atlas = ExtResource("4_5s88j")
 region = Rect2(192, 0, 192, 192)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_rjxlp"]
-atlas = ExtResource("5_36xh1")
-region = Rect2(15, 31, 241, 161)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fhtam"]
 atlas = ExtResource("5_5s88j")
@@ -212,7 +220,7 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_rjxlp")
+"texture": ExtResource("5_isc1k")
 }],
 "loop": 1,
 "name": &"idle",
@@ -297,10 +305,16 @@ script = ExtResource("1_5s88j")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=32226104]
 shape = SubResource("CircleShape2D_6strp")
 
+[node name="base" type="AnimatedSprite2D" parent="." unique_id=1448924988]
+material = SubResource("ShaderMaterial_aura")
+position = Vector2(1, 0)
+scale = Vector2(0.18, 0.18)
+sprite_frames = SubResource("SpriteFrames_6strp")
+
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=12856946]
 material = SubResource("ShaderMaterial_aura")
-position = Vector2(0, 2)
-scale = Vector2(0.3, 0.3)
+position = Vector2(5.000001, -34.000004)
+scale = Vector2(0.45000005, 0.45000005)
 sprite_frames = SubResource("SpriteFrames_joqdt")
 animation = &"idle"
 autoplay = "idle"
@@ -358,15 +372,15 @@ position = Vector2(62.75, -14)
 position = Vector2(13.5, -22)
 
 [node name="String" type="Line2D" parent="CrossbowPivot" unique_id=1842507705]
-z_as_relative = false
 z_index = 5
+z_as_relative = false
 width = 1.5
 default_color = Color(0.92, 0.88, 0.78, 1)
 antialiased = true
 
 [node name="Bolt" type="Sprite2D" parent="CrossbowPivot" unique_id=212116508]
-z_as_relative = false
 z_index = 6
+z_as_relative = false
 scale = Vector2(0.05, 0.05)
 texture = ExtResource("7_isc1k")
 centered = false

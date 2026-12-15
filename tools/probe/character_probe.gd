@@ -140,6 +140,24 @@ func _check_slot(slots: Dictionary, ids: Array, i: int, side: String) -> void:
 			"%s slot%d max_hp 来自定义" % [side, i])
 	_check(int(p.get("hp")) == int(def.get("max_hp")),
 			"%s slot%d hp 从 max_hp 起" % [side, i])
+	_check_visual(p, def, side, i)
+
+
+func _check_visual(p: RigidBody2D, def: Resource, side: String, i: int) -> void:
+	var sf = def.get("sprite_frames")
+	if sf == null:
+		return # M1a 占位阶段允许共用现有美术；挂上后自动校验
+	for a in ["idle", "walk", "attack", "be_hit", "zoc"]:
+		_check(sf.has_animation(StringName(a)),
+				"%s slot%d SpriteFrames 有动画 %s" % [side, i, a])
+	var sprite := p.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	_check(sprite != null, "%s slot%d 有 AnimatedSprite2D" % [side, i])
+	if sprite == null:
+		return
+	_check(sprite.sprite_frames == sf, "%s slot%d 已应用角色 SpriteFrames" % [side, i])
+	var vs: Vector2 = def.get("visual_scale")
+	_check(sprite.scale.is_equal_approx(vs),
+			"%s slot%d visual_scale 已应用到 sprite（%s）" % [side, i, str(sprite.scale)])
 
 
 func _uniform_zoc(pieces: Array) -> bool:
