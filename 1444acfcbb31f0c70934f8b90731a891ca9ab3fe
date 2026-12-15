@@ -1,0 +1,84 @@
+design/20-character/PRD.md
+  b3e9183679a584ba 293-314,401
+design/B站AI生成炉石传说分析.md
+  8eb9b4d6f01feb11 1-292
+scripts/player.gd
+  b3e9183679a584ba 84-86,139-142,146-152,792-797,803-807
+tools/gen_m1_data.gd
+  8eb9b4d6f01feb11 37-45,68-79,81-94,96
+design/20-character/PLAN.md
+  8eb9b4d6f01feb11 11-15
+design/20-character/DESIGN.md
+  b3e9183679a584ba 471-490,501,503,505-588,593
+tools/probe/character_probe.gd
+  8eb9b4d6f01feb11 143-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "1444acfcbb31f0c70934f8b90731a891ca9ab3fe",
+  "prompts": {
+    "8eb9b4d6f01feb11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d555dc8-2ee0-4e0e-bd2a-4676509ebb8a",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 351,
+      "total_deletions": 20,
+      "accepted_lines": 351,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/B站AI生成炉石传说分析.md": {
+          "additions": 292,
+          "accepted_lines": 292
+        },
+        "tools/probe/character_probe.gd": {
+          "additions": 18,
+          "accepted_lines": 18
+        },
+        "design/20-character/PLAN.md": {
+          "additions": 5,
+          "accepted_lines": 5
+        },
+        "tools/gen_m1_data.gd": {
+          "additions": 36,
+          "deletions": 20,
+          "accepted_lines": 36
+        }
+      }
+    },
+    "b3e9183679a584ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0965b045-195e-4408-b10a-9de7fc8c61b6",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 161,
+      "total_deletions": 13,
+      "accepted_lines": 156,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "scripts/player.gd": {
+          "additions": 25,
+          "deletions": 7,
+          "accepted_lines": 25
+        },
+        "design/20-character/PRD.md": {
+          "additions": 25,
+          "deletions": 2,
+          "accepted_lines": 23
+        },
+        "design/20-character/DESIGN.md": {
+          "additions": 111,
+          "deletions": 4,
+          "accepted_lines": 108
+        }
+      }
+    }
+  }
+}
