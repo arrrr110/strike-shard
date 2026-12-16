@@ -100,7 +100,15 @@
    - **2026-12-14 M1a 已落地**：`CharacterDef` / `CharacterPool` / `RosterDef` / `BattleSetup`、
      4 份占位角色 `.tres`、调试阵容、`slot_index` 装载、`character_probe`；
      `bash tools/verify.sh` 默认包含角色装载回归。场景实例不再决定“角色是谁”。
-   - **残留**：正式形象/特性执行、构筑页面、敌方编成策略仍待后续。
+   - **2026-12-16 M1c 形象装载已落地**：角色池扩为 6 个角色（id = 立绘文件名，旧 4 占位角色删除），
+     每个 `CharacterDef` 带自己的 `SpriteFrames`（五动画名 = 同一张静态图）+ `visual_scale` / `visual_offset`；
+     `RosterDef` 改为卡组构筑（`BuildSlot` = 角色 id + 卡组，卡组当前 null）；
+     `BattleSetup` 初始化时把定义与构筑格挂到 6 枚棋子，6 个敌我节点渲染各自角色；
+     `apply_character_def` 归零场景旧 `sprite.offset`。
+   - **2026-12-16 对账**：`BuildSlot` 是"卡组跟角色走"逼出来的最小中间产物（没有它，卡组只能塞进
+     `RosterDef` 的平行数组）；`deck` 类型先用 `Resource` 占位，等 30-card 定稿后替换成具体类型，
+     不另起第二套卡组结构。`CharacterPool` 仍是唯一的 id → 角色对象映射表（不新建“映射表”文件）。
+   - **残留**：特性执行、构筑页面、敌方编成策略、表情切换系统（替代五个动画名）、角色预加载仍待后续。
 
 7. **M0-1 战斗规则路由（2026-12-14 已落地）**
    - 已确认规则：3 子永不退场；0 血不失能（全功能、照常提供 ZOC）；0 血后受到的**任意攻击**

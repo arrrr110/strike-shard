@@ -1,6 +1,6 @@
 # 角色开发专题 开发计划
 
-> 模块：`20-character` ｜ 状态：切片 A/B 已完成（M1a），C/D 待做 ｜ 创建：2026-11-12
+> 模块：`20-character` ｜ 状态：M1a 数据层 + M1c 形象装载已落地；表现（C）/特性（D）待做 ｜ 创建：2026-11-12
 > 需求见 [PRD.md](PRD.md) ｜ 技术方案见 [DESIGN.md](DESIGN.md)
 >
 > 本计划只解决“角色成为可构筑、可扩展的内容单元”。
@@ -9,10 +9,14 @@
 > **2026-12-14 修订**：`role_type` / 循环克制彻底删除；ZOC 半径统一为全局元规则
 > （不再作为角色差异化）；角色占位差异只用 `atk` / `max_hp`，机制差异留给固有特性与专属卡。
 >
-> **2026-12-14 插入 M1c 角色形象装载**：在卡牌/费用之前先把 4 个角色的 `SpriteFrames`
+> **2026-12-14 插入 M1c 角色形象装载**：在卡牌/费用之前先把角色的 `SpriteFrames`
 > 接进 `CharacterDef`（`sprite_frames` / `visual_*` / 表现时长 / `portrait`）。
-> 用户负责在编辑器导入美术并填字段；`character_probe` 在 `sprite_frames != null` 时
-> 自动校验五个动画名与装载结果；`tools/gen_m1_data.gd` 不再覆盖已存在的 `.tres`。
+> 用户负责在编辑器导入美术并填字段；`character_probe` 自动校验五个动画名、形象应用与构筑装载；
+> `tools/gen_m1_data.gd` 不再覆盖已存在的 `.tres`。
+>
+> **2026-12-16 更新**：M1c 形象装载与卡组构筑测试数据已落地——6 个角色（id = 立绘文件名）
+> 各自带 `SpriteFrames` + `visual_*`；`RosterDef` 改为 `BuildSlot`（角色 id + 卡组 null）；
+> `BattleSetup` 初始化装载后 6 枚棋子渲染各自形象。卡牌/费用/构筑页/特性执行仍未做。
 
 ## 1. 目标与非目标
 

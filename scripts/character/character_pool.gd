@@ -1,8 +1,8 @@
 class_name CharacterPool
 extends Resource
 
-## 角色池：可用角色的集合。构筑页/调试阵容从里面按 id 解析。
-## 池子负责"有哪些角色"，不负责"这局上谁"。
+## 角色池 = 角色对象映射表（id → CharacterDef）。构筑页/调试卡组构筑/装载都从这里按 id 解析。
+## 池子负责"有哪些角色"，不负责"这局上谁"。每个 CharacterDef 自带自己的形象字段。
 
 @export var characters: Array[CharacterDef] = []
 

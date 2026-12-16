@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Texture2D" path="res://data/characters/visuals/silver_spear.png" id="1_viwlj"]
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="2_saw4w"]
+[ext_resource type="SpriteFrames" path="res://data/characters/visuals/silver_spear.tres" id="3_0y0b3"]
+
+[resource]
+script = ExtResource("2_saw4w")
+id = &"silver_spear"
+display_name = "赵云"
+description = "占位：基础角色。"
+sprite_frames = ExtResource("3_0y0b3")
+portrait = ExtResource("1_viwlj")
+visual_scale = Vector2(0.5, 0.5)
+visual_offset = Vector2(0, -42)

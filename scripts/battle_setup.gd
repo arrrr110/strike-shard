@@ -1,7 +1,9 @@
 class_name BattleSetup
 extends Node
 
-## 开战装载：读角色池 + 本局阵容，校验后把 CharacterDef 贴到场景里的六个槽位。
+## 开战装载：读角色对象映射表（CharacterPool，id → CharacterDef）+ 本局卡组构筑
+## （RosterDef，每边三格 BuildSlot = 角色 id + 卡组），校验后把 CharacterDef 与构筑格
+## 贴到场景里的六个槽位（双方各 3 枚）。
 ##
 ## **不改成运行时生成棋子**：M1a 继续用 main.tscn 里摆好的六枚棋子当槽位，
 ## 每枚棋子用 `slot_index` 表明自己是 0/1/2。等召唤物/构筑页真正需要动态生成时，
@@ -39,12 +41,12 @@ func apply_roster(pool_arg: CharacterPool, roster_arg: RosterDef) -> PackedStrin
 
 	# 没配数据是兼容路径：不装载、只警告，让单独加载 player.tscn 的探针继续跑。
 	if pool_arg == null or roster_arg == null:
-		push_warning("BattleSetup: 角色池或阵容未配置，跳过装载")
+		push_warning("BattleSetup: 角色池或卡组构筑未配置，跳过装载")
 		return errors
 
 	var pool_ids := _validate_pool(pool_arg, errors)
-	_validate_side("我方", roster_arg.player_ids, pool_ids, errors)
-	_validate_side("敌方", roster_arg.enemy_ids, pool_ids, errors)
+	_validate_side("我方", roster_arg.player_builds, pool_ids, errors)
+	_validate_side("敌方", roster_arg.enemy_builds, pool_ids, errors)
 
 	var player_pieces: Array = []
 	var enemy_pieces: Array = []
@@ -72,8 +74,8 @@ func apply_roster(pool_arg: CharacterPool, roster_arg: RosterDef) -> PackedStrin
 	if not errors.is_empty():
 		return errors
 
-	_apply_side(player_slots, roster_arg.player_ids, pool_arg, errors)
-	_apply_side(enemy_slots, roster_arg.enemy_ids, pool_arg, errors)
+	_apply_side(player_slots, roster_arg.player_builds, pool_arg, errors)
+	_apply_side(enemy_slots, roster_arg.enemy_builds, pool_arg, errors)
 	return errors
 
 
@@ -93,21 +95,26 @@ func _validate_pool(pool_arg: CharacterPool, errors: PackedStringArray) -> Dicti
 	return ids
 
 
-func _validate_side(side: String, ids: Array[StringName], pool_ids: Dictionary,
+func _validate_side(side: String, builds: Array[BuildSlot], pool_ids: Dictionary,
 		errors: PackedStringArray) -> void:
-	if ids.size() != SLOT_COUNT:
-		errors.append("%s阵容必须是 3 人（当前 %d）" % [side, ids.size()])
+	if builds.size() != SLOT_COUNT:
+		errors.append("%s卡组构筑必须是 3 格（当前 %d）" % [side, builds.size()])
 	var seen := {}
-	for id in ids:
+	for i in range(builds.size()):
+		var build: BuildSlot = builds[i]
+		if build == null:
+			errors.append("%s卡组构筑第 %d 格为空" % [side, i])
+			continue
+		var id := build.character_id
 		if id == &"":
-			errors.append("%s阵容里有空 id" % side)
+			errors.append("%s卡组构筑第 %d 格角色 id 为空" % [side, i])
 			continue
 		if seen.has(id):
-			errors.append("%s阵容 id 重复：%s" % [side, id])
+			errors.append("%s卡组构筑角色 id 重复：%s" % [side, id])
 			continue
 		seen[id] = true
 		if not pool_ids.has(id):
-			errors.append("%s阵容 id 不在角色池：%s" % [side, id])
+			errors.append("%s卡组构筑角色 id 不在角色池：%s" % [side, id])
 
 
 func _validate_slots(pieces: Array, side: String, errors: PackedStringArray) -> Dictionary:
@@ -123,18 +130,24 @@ func _validate_slots(pieces: Array, side: String, errors: PackedStringArray) -> 
 	return slots
 
 
-func _apply_side(slots: Dictionary, ids: Array[StringName], pool_arg: CharacterPool,
+func _apply_side(slots: Dictionary, builds: Array[BuildSlot], pool_arg: CharacterPool,
 		errors: PackedStringArray) -> void:
 	for i in range(SLOT_COUNT):
 		var p := slots.get(i) as RigidBody2D
 		if p == null:
 			errors.append("槽位 %d 没有棋子" % i)
 			continue
-		var def := pool_arg.get_by_id(ids[i])
+		var build := builds[i]
+		if build == null:
+			errors.append("槽位 %d 的卡组构筑格为空" % i)
+			continue
+		var def := pool_arg.get_by_id(build.character_id)
 		if def == null:
-			errors.append("槽位 %d 找不到角色定义：%s" % [i, ids[i]])
+			errors.append("槽位 %d 找不到角色定义：%s" % [i, build.character_id])
 			continue
 		if not p.has_method(&"apply_character_def"):
 			errors.append("棋子 %s 没有 apply_character_def()" % p.name)
 			continue
 		p.call("apply_character_def", def)
+		# 构筑格（角色 id + 卡组）也挂到棋子上：卡牌系统落地后从这里取该角色的卡组。
+		p.set(&"build_slot", build)

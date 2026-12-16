@@ -14,6 +14,8 @@ extends RigidBody2D
 
 ## 由 BattleSetup 贴上来的角色定义；没有定义时退回场景导出值（探针/旧场景兼容）。
 var character_def: CharacterDef = null
+## 由 BattleSetup 贴上来的卡组构筑格（角色 id + 卡组）；卡组系统未实现前 deck 为 null。
+var build_slot: BuildSlot = null
 
 @export_group("角色数值（占位值，等数值设计）")
 ## 角色还是召唤物。角色不可摧毁；召唤物血量归零即从棋盘移除。
@@ -219,6 +221,10 @@ func apply_character_def(def: CharacterDef) -> void:
 	if def.sprite_frames != null and sprite != null:
 		sprite.sprite_frames = def.sprite_frames
 		sprite.scale = def.visual_scale
+		# CharacterDef 用 visual_offset（帧中心在棋子局部坐标的位置）表达锚点；
+		# 场景里为旧贴图留的 AnimatedSprite2D.offset 补偿不跟定义走，必须归零，
+		# 否则会叠加到新形象上（player.tscn 旧 hack 的 -15 就属于这一类）。
+		sprite.offset = Vector2.ZERO
 		sprite_base_position = def.visual_offset
 		sprite_base_rotation = deg_to_rad(def.visual_rotation_deg)
 		sprite.position = sprite_base_position

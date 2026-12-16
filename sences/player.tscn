@@ -313,11 +313,12 @@ sprite_frames = SubResource("SpriteFrames_6strp")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=12856946]
 material = SubResource("ShaderMaterial_aura")
-position = Vector2(5.000001, -34.000004)
-scale = Vector2(0.45000005, 0.45000005)
+position = Vector2(0, -43)
+scale = Vector2(0.5, 0.5)
 sprite_frames = SubResource("SpriteFrames_joqdt")
 animation = &"idle"
 autoplay = "idle"
+flip_h = true
 
 [node name="ChargeRing" type="Line2D" parent="." unique_id=1266834755]
 top_level = true

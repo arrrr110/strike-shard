@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Texture2D" path="res://data/characters/visuals/red_headband_shield.png" id="1_gg5k3"]
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="2_14fr4"]
+[ext_resource type="SpriteFrames" path="res://data/characters/visuals/red_headband_shield.tres" id="3_v1rqh"]
+
+[resource]
+script = ExtResource("2_14fr4")
+id = &"red_headband_shield"
+display_name = "士卒盾兵"
+description = "占位：高血低攻。"
+atk = 8
+max_hp = 90
+card_index = 2
+sprite_frames = ExtResource("3_v1rqh")
+portrait = ExtResource("1_gg5k3")
+visual_scale = Vector2(0.5, 0.5)
+visual_offset = Vector2(0, -42)

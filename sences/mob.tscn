@@ -1,7 +1,8 @@
 [gd_scene format=3 uid="uid://5shhm87diwlp"]
 
-[ext_resource type="Texture2D" uid="uid://0q3gpmttosha" path="res://dodge_the_creeps_2d_assets/Tiny Swords (Update 010)/Deco/18.png" id="2_fcj05"]
+[ext_resource type="Texture2D" uid="uid://bpcbrqiehwi2k" path="res://data/assets/bases/base_wood.png" id="2_jd758"]
 [ext_resource type="Script" uid="uid://blix3o11fdnmx" path="res://scripts/player.gd" id="3_playergd"]
+[ext_resource type="Texture2D" uid="uid://11x6o0v3habe" path="res://data/characters/visuals/yellow_bandana_sword.png" id="3_waq41"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_mob"]
 bounce = 0.8
@@ -13,7 +14,7 @@ radius = 16.03122
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": ExtResource("2_fcj05")
+"texture": ExtResource("3_waq41")
 }],
 "loop": 1,
 "name": &"default",
@@ -32,7 +33,12 @@ owner_id = 1
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2045435801]
 shape = SubResource("CircleShape2D_6strp")
 
+[node name="base" type="Sprite2D" parent="." unique_id=207385872]
+scale = Vector2(0.18, 0.18)
+texture = ExtResource("2_jd758")
+
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=191182854]
+position = Vector2(0, -43)
 scale = Vector2(0.5, 0.5)
 sprite_frames = SubResource("SpriteFrames_joqdt")
 frame_progress = 0.6726278

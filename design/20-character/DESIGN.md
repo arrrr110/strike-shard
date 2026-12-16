@@ -1,12 +1,14 @@
 # 角色机制 技术方案
 
-> 模块：`20-character` ｜ 状态：编写中 ｜ 创建/最近修订：2026-12-14
+> 模块：`20-character` ｜ 状态：编写中 ｜ 创建/最近修订：2026-12-16
 > 需求见 [PRD.md](PRD.md) ｜ 本阶段计划见 [PLAN.md](PLAN.md)
 > 技能接入见 [35-skill/DESIGN](../35-skill/DESIGN.md)
 >
-> **代码状态（2026-12-14）**：M1a 已落地 `CharacterDef` / `CharacterPool` / `RosterDef` /
-> `BattleSetup`、4 份占位角色 `.tres`、调试 `RosterDef`、`slot_index` 装载与 `character_probe`。
-> **本文的完整形象字段（walk bob/effects）与特性执行仍未实现**；构筑页面、正式美术是后续切片。
+> **代码状态（2026-12-16）**：M1a 已落地 `CharacterDef` / `CharacterPool` / `RosterDef` /
+> `BattleSetup`、`slot_index` 装载与 `character_probe`；**M1c 形象装载已落地（2026-12-16）**：
+> 6 个角色各带 `sprite_frames` + `visual_*`，`RosterDef` 升级为卡组构筑（`BuildSlot` =
+> 角色 id + 卡组 null），`BattleSetup` 初始化时把定义与构筑格贴到 6 枚棋子并渲染各自形象。
+> **未实现**：5.2 的完整程序化动效（walk bob/受击闪白等）、特性执行、构筑页面、表情切换系统。
 > 数据契约以实际脚本为准，本文保留设计论证。
 
 ## 0. 结论先说
@@ -35,6 +37,9 @@ CharacterDef（这个角色是什么）
 理由见第 2 节。
 
 ## 1. 现状盘点（代码事实）
+
+> 下表是 2026-11-12 立项时的现状。第 3–5 行（形象写死、mob 缺动画、阵容写死）已由
+> M1a / M1c 处理（2026-12-16）；其余陷阱仍然有效。
 
 | 事实 | 位置 | 对差异化的影响 |
 | --- | --- | --- |
@@ -186,35 +191,46 @@ func get_by_id(id: StringName) -> CharacterDef: ...
 func all_ids() -> Array[StringName]: ...
 ```
 
-池子负责“有哪些角色”，不负责“这局上谁”。构筑页将来直接枚举这个数组。
-当前池子 4 个；以后是否按阵营拆成多个池，等敌方构筑需求出现再定。
+池子负责“有哪些角色”，不负责“这局上谁”。它就是**角色对象映射表**（id → `CharacterDef`）：
+`BattleSetup` 按构筑里的 `character_id` 用 `get_by_id` 解析出角色对象。构筑页将来直接枚举这个数组。
+**当前池子 6 个**（2026-12-16 按 6 张立绘重建，id 与立绘文件名一致；旧 4 个占位角色删除）；
+以后是否按阵营拆成多个池，等敌方构筑需求出现再定。
 **池子内 `id` 必须唯一**——重复时构建 id 字典要报错，不能让后一个静默覆盖前一个。
 
 **为什么不用目录扫描**：`res://data/characters/` 下还会有 `visuals/`、临时文件，
 导出版本的文件包含与遍历顺序也要额外处理；显式池子资源没有这些歧义，
 也方便构筑页按顺序展示。新增角色 = 新建一份 `.tres` + 加进池子。
 
-### 3.3 `RosterDef`（本局阵容）
+### 3.3 `RosterDef`（卡组构筑）
 
-建议落点：`scripts/character/roster_def.gd`。
+落点：`scripts/character/roster_def.gd`；单格 `BuildSlot` 落点 `scripts/character/build_slot.gd`。
 
 ```gdscript
 class_name RosterDef
 extends Resource
 
-@export var player_ids: Array[StringName] = []   # 我方三人
-@export var enemy_ids: Array[StringName] = []    # 敌方三人
+@export var player_builds: Array[BuildSlot] = []   # 我方三格
+@export var enemy_builds: Array[BuildSlot] = []    # 敌方三格
+
+class_name BuildSlot
+extends Resource
+
+@export var character_id: StringName = &""  # 上阵角色 id → CharacterPool.get_by_id()
+@export var deck: Resource = null            # 该角色的卡组；30-card 未实现前恒为 null
 ```
 
 规则：
 
-- 每边**恰好 3 个**；id 必须能在池子里找到；同一边**不允许重复**。
-- **数组顺序 = 槽位顺序**：`player_ids[i]` 贴到 `slot_index == i` 的我方棋子；
+- 每边**恰好 3 格**；`character_id` 必须能在池子里找到；同一边**不允许重复**。
+- **数组顺序 = 槽位顺序**：`player_builds[i]` 贴到 `slot_index == i` 的我方棋子；
   敌方同理。构筑页的拖拽顺序直接对应开局站位。
+- **卡组 `deck`**：30-card 未实现，当前恒为 null；构筑页落地前由
+  `data/rosters/debug_roster.tres` 手填暂代（双方各 3 格、6 个角色互不重复）。
+  卡牌系统定稿后把 `deck` 换成具体卡组类型，装载路径不变。
 - **M1a 的 slot 映射**：当前 `main.tscn` 按每个归属方的**画面 x 从左到右**编号 0/1/2；
   正式“左中右”以谁为参照（玩家视角 / 归属方视角）留给构筑页定义。
-- 当前调试用 `data/rosters/debug_roster.tres` 固定选 3 个；第 4 个在池子里但不登场。
-  **M1a 已落地**；构筑页未开发，`RosterDef` 就是它将来要写的数据。
+- 构筑页未开发，`RosterDef` 就是它将来要写的数据；`BattleSetup` 装载时把对应
+  `BuildSlot` 也挂到棋子（`piece.build_slot`），卡牌系统落地后从那里取该角色的卡组。
 - 技能生成的临时角色**不进** `RosterDef`。`RosterDef` 只定义开局三枚；
   临时角色走召唤物/技能的生成路径（本阶段不做，见 PRD「召唤物」）。
 
@@ -234,8 +250,9 @@ extends Resource
 本阶段**不改成运行时生成**，而是：
 
 1. 六枚棋子仍然作为“槽位”留在场景里，各自加一个 `@export var slot_index: int`。
-2. `BattleSetup` 节点读取 `CharacterPool` + `RosterDef`，按
-   `(owner_id, slot_index)` 排序，把第 i 个定义贴到第 i 枚棋子上。
+2. `BattleSetup` 节点读取 `CharacterPool`（角色对象映射表）+ `RosterDef`（卡组构筑），按
+   `(owner_id, slot_index)` 排序，把第 i 格 `BuildSlot.character_id` 解析成 `CharacterDef`
+   贴到第 i 枚棋子，并把构筑格挂到 `piece.build_slot`。
    **只处理 `kind == CHARACTER` 且 `slot_index` 在 0–2 的棋子**——召唤物不参与开局编成。
 3. 棋子的 `_ready()` 之后、`GameFlow._ready()` 之前完成（`BattleSetup` 放在
    `StaticBody2D` 之后、`GameFlow` 之前即可；即使顺序变了，物理也要下一帧才跑，
@@ -257,8 +274,10 @@ extends Resource
 ```
 场景实例化
   → 各棋子 _ready()：登记 pieces 组、存 home_position、hp=max_hp
-  → BattleSetup._ready()：读池子/阵容、校验、逐槽 apply_character_def()
+  → BattleSetup._ready()：读角色池 + 卡组构筑、校验、逐槽 apply_character_def() + 挂 build_slot
        ├─ 写 atk / max_hp / 形象 / 表现（ZOC 半径不走 CharacterDef；role_type 已删除）
+       ├─ 形象整组覆盖：sprite_frames / visual_scale / visual_offset / rotation / flip；
+       │  场景里为旧贴图留的 sprite.offset 归零（不跟定义走）
        ├─ **重新采样基础属性**（或让 reset_to_home 直接从 def 取）
        └─ 强制下一帧重播 idle
   → GameFlow._ready()：扫描 pieces 组、进入 TURN_START
@@ -270,8 +289,9 @@ extends Resource
    （否则初始血量会停在旧 `max_hp`）。同时刷新 `home_atk` 兜底值。
    ZOC 半径是全局元规则（运行时 `home_zoc_radius` 复位），不从 CharacterDef 取；`role_type` 已删除。
 2. **应用形象**：`sprite_frames` / `visual_scale` / `visual_offset` / `visual_rotation_deg` /
-   `flip_to_facing` / `walk_bob_px` / `walk_bob_hz`。**`sprite_frames` 为空时整组形象字段都不覆盖场景默认**——切片 B 先只验证数据层，
-   形象字段可以留空；切片 C 才要求每个角色都有完整视觉定义。
+   `flip_to_facing` / `walk_bob_px` / `walk_bob_hz`，并把 `sprite.offset` 归零（锚点由
+   `visual_offset` 表达，场景旧贴图的 offset 补偿不能叠加）。**`sprite_frames` 为空时整组形象字段都不覆盖场景默认**——
+   兼容没有配形象的定义/旧探针；M1c 起 6 个角色都配了完整视觉定义。
 3. **更新视觉基座**：`sprite_base_position` / `sprite_base_rotation`（不是只改当前
    `sprite.position`），并把 `_anim_current = -1`，让下一帧重播 `idle`。
 4. **让 `reset_to_home()` 能从 `character_def` 重新取基础属性**，而不是只依赖 `home_atk`。
@@ -279,13 +299,13 @@ extends Resource
 
 ### 4.3 校验规则
 
-`BattleSetup.validate_roster(pool, roster) -> PackedStringArray` 做纯函数校验，
+`BattleSetup.apply_roster(pool, roster) -> PackedStringArray` 做纯函数校验（先校验、全过再写），
 返回人类可读的错误列表：
 
-- 每边不是 3 个；
+- 每边不是 3 格；
 - 池子里 `id` 重复；
-- 同一边 `player_ids` / `enemy_ids` 内部重复；
-- id 不在池子里；
+- 同一边 `player_builds` / `enemy_builds` 内 `character_id` 重复、为空或构筑格为空；
+- 角色 id 不在池子里；
 - 槽位数量与阵容数量不一致（场景里少摆/多摆了一枚）；
 - 同一方的 `slot_index` 重复（两枚棋子都填 0）；
 - 出现 `slot_index < 0` 或 `>= 3` 的角色棋子（召唤物不算）。
@@ -348,12 +368,29 @@ extends Resource
 
 - **物理尺寸不变**：碰撞圆仍是 16 px；`AnimatedSprite2D.scale` 只改视觉。
   大角色不会更难被撞、也不会更容易卡住。
-- **锚点**：静态图默认居中（`centered = true`）。如果立绘是“脚底锚点”，
-  用 `visual_offset` 把脚底对到棋子中心下方；不要改碰撞体。
+- **锚点（2026-12-16 修订，改素材方案）**：**帧画布中线对齐两脚中点**。
+  `flip_h` 是绕帧矩形中线原地镜像（不是绕节点 `position`），`tilt` 绕节点原点转
+  （`centered = true` 时即帧中心）。所以导出/裁切时把**两脚中点放在帧中心 x = W/2**，
+  场景里 `AnimatedSprite2D.position.x` 对齐底座中心，y 仍用 `visual_offset` 调；
+  不要改碰撞体。只调 `position` / `visual_offset` 修正不了翻转偏差——那是整体平移，
+  翻前翻后的相对偏移不变。面部不能当锚点（姿态不对称，翻转后脚会甩出底座）。
+  所有动画帧 / 表情帧必须共用同一画布尺寸与同一脚底中点坐标。
+  （旧说法「用 `visual_offset` 把脚底对到棋子中心下方」已废弃：`flip_h` 轴由素材画布决定。）
+  【未做】垂直方向让 `tilt` 也绕脚底转需要加高画布、两脚中心放 `(W/2, H/2)`；
+  会和仍在用的旧 192×192 动画帧错位，留到表情切换系统替换旧动画帧时一起做。
+  【现状 2026-12-16 · M1c 装载后】素材尚未重裁：单个角色的两脚中点相对帧中心仍有
+  0.5–13 px（贴图像素）的偏差。`CharacterDef.visual_offset` 统一先取 `(0, -42)`：
+  帧中心 ≈ 底座中心，把翻转摆动对称化（未翻/翻转各偏 ±(128−脚中点)×scale）；
+  `apply_character_def()` 会把场景里旧的 `sprite.offset` 归零（player.tscn 的 -15 hack 不再生效）。
+  重裁素材（脚中点 → x=128）后摆动归零，再逐角色微调 `visual_offset`。
 - **描边厚度**：`aura_width` 的单位是贴图像素，屏上厚度 = `aura_width × sprite.scale`。
   四个角色如果 scale 不同，同样的 `aura_width_selected` 会看起来粗细不一；
   而且不同角色图集的分辨率不同，同样的 texel 宽度也会不一样。**尽量统一图集分辨率**，
   要么按 scale / 贴图尺寸反算宽度。
+- **角色形象数据（2026-12-16 落地）**：6 个角色各有一份 `data/characters/visuals/<id>.tres`
+  （SpriteFrames：五个语义动画名都指向同一张 256×192 静态图，`attack` 单帧非循环），
+  `CharacterDef.sprite_frames` 指向它；`visual_scale = 0.5`、`visual_offset = (0, -42)` 是占位值，
+  用户在 `data/characters/<id>.tres` 里逐角色微调。每个角色还有一个 `portrait`（同一张立绘）。
 - **导入设置**：贴图的 **Premultiply Alpha 必须关闭**（`aura.gdshader` 会再乘一次 alpha）；
   攻击图集的帧尺寸/边距要一致，SpriteFrames 的 pivot 要对齐。
 
@@ -591,3 +628,4 @@ extends Resource
 | --- | --- | --- |
 | 2026-11-12 | 初版：现状盘点、数据定义层、装载顺序、视觉契约、特性接缝、风险与熵账本对账 | 用户提出“角色池 / 构筑 / 形象差异化 / 基础属性父类”专题；本轮只做设计与计划，不改代码 |
 | 2026-12-15 | 新增第 11 节「角色表现层」与 P1–P9 决策：薄表现组件 + 语义方法 + 数据字段；辉光三态与「合法目标=路径首碰」；受击/闪白/飘字；ZOC 检查拍哆来咪与合击拍向心；伤害三档；0 血黑色半透明。待定新增设计储备：充分调研《缺氧》贴图骨骼系统后再评估引入 | 用户提出角色样式/事件效果/状态三组需求并拍板架构与三条待定项 |
+| 2026-12-16 | **M1c 形象装载 + 卡组构筑测试数据落地**：6 个角色（id = 立绘文件名）接入 SpriteFrames + `visual_*`；`CharacterPool` 即 id → `CharacterDef` 映射表；`RosterDef` 改为卡组构筑（`BuildSlot` = `character_id` + `deck`，deck 当前 null）；`BattleSetup` 初始化装载并把 `build_slot` 挂到棋子；`apply_character_def` 归零场景旧 `sprite.offset`。同步 §3.2 / §3.3 / §4.1 / §4.2 / §4.3 / §5.3 | 用户要求：对局初始化时加载卡组构筑，6 个敌我节点渲染角色形象 |

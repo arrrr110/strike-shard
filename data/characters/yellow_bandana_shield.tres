@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Texture2D" path="res://data/characters/visuals/yellow_bandana_shield.png" id="1_l6sbj"]
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="2_j8ro4"]
+[ext_resource type="SpriteFrames" path="res://data/characters/visuals/yellow_bandana_shield.tres" id="3_mwu5d"]
+
+[resource]
+script = ExtResource("2_j8ro4")
+id = &"yellow_bandana_shield"
+display_name = "黄巾盾兵"
+description = "占位：高血低攻。"
+atk = 8
+max_hp = 85
+card_index = 4
+sprite_frames = ExtResource("3_mwu5d")
+portrait = ExtResource("1_l6sbj")
+visual_scale = Vector2(0.5, 0.5)
+visual_offset = Vector2(0, -42)

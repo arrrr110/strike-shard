@@ -1,12 +1,14 @@
 [gd_resource type="Resource" script_class="CharacterPool" format=3]
 
-[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="1_jsiyi"]
-[ext_resource type="Resource" path="res://data/characters/guardian.tres" id="2_thves"]
-[ext_resource type="Resource" path="res://data/characters/duelist.tres" id="3_nvr8n"]
-[ext_resource type="Resource" path="res://data/characters/caster.tres" id="4_mf5ac"]
-[ext_resource type="Resource" path="res://data/characters/support.tres" id="5_qbac1"]
-[ext_resource type="Script" path="res://scripts/character/character_pool.gd" id="6_hc2s4"]
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="1_nvr8n"]
+[ext_resource type="Resource" path="res://data/characters/silver_spear.tres" id="2_mf5ac"]
+[ext_resource type="Resource" path="res://data/characters/red_headband_sword.tres" id="3_qbac1"]
+[ext_resource type="Resource" path="res://data/characters/red_headband_shield.tres" id="4_hc2s4"]
+[ext_resource type="Resource" path="res://data/characters/yellow_bandana_sword.tres" id="5_2xa8d"]
+[ext_resource type="Resource" path="res://data/characters/yellow_bandana_shield.tres" id="6_jk0gi"]
+[ext_resource type="Resource" path="res://data/characters/black_gold_halberd.tres" id="7_m4spp"]
+[ext_resource type="Script" path="res://scripts/character/character_pool.gd" id="8_xfvng"]
 
 [resource]
-script = ExtResource("6_hc2s4")
-characters = Array[ExtResource("1_jsiyi")]([ExtResource("2_thves"), ExtResource("3_nvr8n"), ExtResource("4_mf5ac"), ExtResource("5_qbac1")])
+script = ExtResource("8_xfvng")
+characters = Array[ExtResource("1_nvr8n")]([ExtResource("2_mf5ac"), ExtResource("3_qbac1"), ExtResource("4_hc2s4"), ExtResource("5_2xa8d"), ExtResource("6_jk0gi"), ExtResource("7_m4spp")])

@@ -1,8 +1,33 @@
 [gd_resource type="Resource" script_class="RosterDef" format=3]
 
-[ext_resource type="Script" path="res://scripts/character/roster_def.gd" id="1_7povq"]
+[ext_resource type="Script" path="res://scripts/character/build_slot.gd" id="1_2t18i"]
+[ext_resource type="Script" path="res://scripts/character/roster_def.gd" id="2_cin6x"]
+
+[sub_resource type="Resource" id="Resource_uw5u8"]
+script = ExtResource("1_2t18i")
+character_id = &"yellow_bandana_sword"
+
+[sub_resource type="Resource" id="Resource_dm6ud"]
+script = ExtResource("1_2t18i")
+character_id = &"yellow_bandana_shield"
+
+[sub_resource type="Resource" id="Resource_i5h67"]
+script = ExtResource("1_2t18i")
+character_id = &"black_gold_halberd"
+
+[sub_resource type="Resource" id="Resource_edn1n"]
+script = ExtResource("1_2t18i")
+character_id = &"silver_spear"
+
+[sub_resource type="Resource" id="Resource_p8r8p"]
+script = ExtResource("1_2t18i")
+character_id = &"red_headband_sword"
+
+[sub_resource type="Resource" id="Resource_w782g"]
+script = ExtResource("1_2t18i")
+character_id = &"red_headband_shield"
 
 [resource]
-script = ExtResource("1_7povq")
-player_ids = Array[StringName]([&"guardian", &"duelist", &"caster"])
-enemy_ids = Array[StringName]([&"support", &"guardian", &"duelist"])
+script = ExtResource("2_cin6x")
+player_builds = Array[ExtResource("1_2t18i")]([SubResource("Resource_edn1n"), SubResource("Resource_p8r8p"), SubResource("Resource_w782g")])
+enemy_builds = Array[ExtResource("1_2t18i")]([SubResource("Resource_uw5u8"), SubResource("Resource_dm6ud"), SubResource("Resource_i5h67")])

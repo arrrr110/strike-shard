@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Texture2D" path="res://data/characters/visuals/black_gold_halberd.png" id="1_mqqsu"]
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="2_6mf6h"]
+[ext_resource type="SpriteFrames" path="res://data/characters/visuals/black_gold_halberd.tres" id="3_pmk2t"]
+
+[resource]
+script = ExtResource("2_6mf6h")
+id = &"black_gold_halberd"
+display_name = "吕布"
+description = "占位：高攻。"
+atk = 14
+card_index = 5
+sprite_frames = ExtResource("3_pmk2t")
+portrait = ExtResource("1_mqqsu")
+visual_scale = Vector2(0.5, 0.5)
+visual_offset = Vector2(0, -42)

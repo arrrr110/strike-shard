@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Texture2D" path="res://data/characters/visuals/yellow_bandana_sword.png" id="1_grfh0"]
+[ext_resource type="Script" path="res://scripts/character/character_def.gd" id="2_n00jt"]
+[ext_resource type="SpriteFrames" path="res://data/characters/visuals/yellow_bandana_sword.tres" id="3_yugf0"]
+
+[resource]
+script = ExtResource("2_n00jt")
+id = &"yellow_bandana_sword"
+display_name = "黄巾刀兵"
+description = "占位：攻血均衡偏攻。"
+atk = 11
+max_hp = 65
+card_index = 3
+sprite_frames = ExtResource("3_yugf0")
+portrait = ExtResource("1_grfh0")
+visual_scale = Vector2(0.5, 0.5)
+visual_offset = Vector2(0, -42)
