@@ -1,0 +1,208 @@
+design/20-character/PLAN.md
+  41bfb14b36cd4bde 3,12,14-19
+scripts/character/build_slot.gd
+  41bfb14b36cd4bde 1-11
+design/20-character/PRD.md
+  41bfb14b36cd4bde 3,30-32,34,39-40,87,89,297-305,415-416
+data/rosters/debug_roster.tres
+  41bfb14b36cd4bde 3-4,6-28,31-33
+data/characters/visuals/silver_spear.tres
+  41bfb14b36cd4bde 1-46
+data/character_pool.tres
+  41bfb14b36cd4bde 3-10,13-14
+scripts/character/build_slot.gd.uid
+  41bfb14b36cd4bde 1
+data/characters/silver_spear.tres
+  41bfb14b36cd4bde 1-9,11-15
+scripts/player.gd
+  41bfb14b36cd4bde 17-18,224-227
+scripts/character/character_pool.gd
+  41bfb14b36cd4bde 4-5
+data/characters/visuals/red_headband_sword.tres
+  41bfb14b36cd4bde 1-46
+scripts/battle_setup.gd
+  41bfb14b36cd4bde 4-6,44,48-49,77-78,98,100-101,103-108,110,113,117,133,140-144,146,152-153
+design/README.md
+  41bfb14b36cd4bde 4,12,22,26-27
+tools/gen_m1_data.gd
+  41bfb14b36cd4bde 3,9-11,13,15-17,19-26,29-34,36-39,45-46,51,56-81,89,95-100,134-143,146,150,152-165
+tools/probe/character_probe.gd
+  41bfb14b36cd4bde 3-6,24,66-69,77-82,85-86,91-92,94-97,99-102,104,106,110-111,116-125,127-131,133,139,142,147-155,161,173,175,187-209,250
+data/characters/black_gold_halberd.tres
+  41bfb14b36cd4bde 1-9,11-17
+data/characters/yellow_bandana_sword.tres
+  41bfb14b36cd4bde 1-18
+data/characters/visuals/red_headband_shield.tres
+  41bfb14b36cd4bde 1-46
+design/TODO.md
+  41bfb14b36cd4bde 103-111
+design/00-overview/glossary.md
+  41bfb14b36cd4bde 34-35
+design/20-character/DESIGN.md
+  41bfb14b36cd4bde 3,7-11,41-43,194-197,204,206,212-219,224-225,227-229,232-233,253-255,277,279-280,292-294,302,305,307-308,371-385,390-393,631
+scripts/character/roster_def.gd
+  41bfb14b36cd4bde 4-6,8-9
+data/characters/visuals/black_gold_halberd.tres
+  41bfb14b36cd4bde 1-46
+data/characters/visuals/yellow_bandana_sword.tres
+  41bfb14b36cd4bde 1-46
+data/characters/visuals/yellow_bandana_shield.tres
+  41bfb14b36cd4bde 1-46
+data/characters/red_headband_shield.tres
+  41bfb14b36cd4bde 1-9,11-18
+data/characters/red_headband_sword.tres
+  41bfb14b36cd4bde 1-9,11-18
+data/characters/yellow_bandana_shield.tres
+  41bfb14b36cd4bde 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "324d268fec1af0a4861b6b0da5175884f9c969de",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 761,
+      "total_deletions": 141,
+      "accepted_lines": 751,
+      "overriden_lines": 4,
+      "per_file_stats": {
+        "design/20-character/PRD.md": {
+          "additions": 20,
+          "deletions": 5,
+          "accepted_lines": 20
+        },
+        "data/characters/yellow_bandana_sword.tres": {
+          "additions": 18,
+          "accepted_lines": 18
+        },
+        "data/characters/red_headband_sword.tres": {
+          "additions": 18,
+          "accepted_lines": 17,
+          "overriden_lines": 1
+        },
+        "design/20-character/DESIGN.md": {
+          "additions": 69,
+          "deletions": 31,
+          "accepted_lines": 63
+        },
+        "data/characters/visuals/red_headband_shield.tres": {
+          "additions": 46,
+          "accepted_lines": 46
+        },
+        "data/characters/visuals/yellow_bandana_shield.tres": {
+          "additions": 46,
+          "accepted_lines": 46
+        },
+        "design/TODO.md": {
+          "additions": 9,
+          "deletions": 1,
+          "accepted_lines": 9
+        },
+        "scripts/battle_setup.gd": {
+          "additions": 29,
+          "deletions": 16,
+          "accepted_lines": 29
+        },
+        "data/characters/visuals/black_gold_halberd.tres": {
+          "additions": 46,
+          "accepted_lines": 46
+        },
+        "data/characters/red_headband_shield.tres": {
+          "additions": 18,
+          "accepted_lines": 17,
+          "overriden_lines": 1
+        },
+        "data/characters/silver_spear.tres": {
+          "additions": 15,
+          "accepted_lines": 14,
+          "overriden_lines": 1
+        },
+        "scripts/player.gd": {
+          "additions": 6,
+          "accepted_lines": 6
+        },
+        "data/characters/visuals/silver_spear.tres": {
+          "additions": 46,
+          "accepted_lines": 46
+        },
+        "data/characters/black_gold_halberd.tres": {
+          "additions": 17,
+          "accepted_lines": 16,
+          "overriden_lines": 1
+        },
+        "data/characters/yellow_bandana_shield.tres": {
+          "additions": 18,
+          "accepted_lines": 18
+        },
+        "tools/gen_m1_data.gd": {
+          "additions": 89,
+          "deletions": 21,
+          "accepted_lines": 89
+        },
+        "scripts/character/build_slot.gd": {
+          "additions": 11,
+          "accepted_lines": 11
+        },
+        "design/20-character/PLAN.md": {
+          "additions": 8,
+          "deletions": 4,
+          "accepted_lines": 8
+        },
+        "scripts/character/character_pool.gd": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "design/README.md": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "design/00-overview/glossary.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "tools/probe/character_probe.gd": {
+          "additions": 86,
+          "deletions": 37,
+          "accepted_lines": 86
+        },
+        "data/characters/visuals/yellow_bandana_sword.tres": {
+          "additions": 46,
+          "accepted_lines": 46
+        },
+        "data/character_pool.tres": {
+          "additions": 10,
+          "deletions": 8,
+          "accepted_lines": 10
+        },
+        "data/rosters/debug_roster.tres": {
+          "additions": 29,
+          "deletions": 4,
+          "accepted_lines": 29
+        },
+        "data/characters/visuals/red_headband_sword.tres": {
+          "additions": 46,
+          "accepted_lines": 46
+        },
+        "scripts/character/build_slot.gd.uid": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/character/roster_def.gd": {
+          "additions": 5,
+          "deletions": 5,
+          "accepted_lines": 5
+        }
+      }
+    }
+  }
+}
