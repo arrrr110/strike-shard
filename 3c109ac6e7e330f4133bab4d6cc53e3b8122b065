@@ -1,0 +1,87 @@
+scripts/player.gd
+  41bfb14b36cd4bde 155-160,288,336-354,470
+design/20-character/DESIGN.md
+  41bfb14b36cd4bde 632
+scripts/hp_overlay.gd
+  41bfb14b36cd4bde 23-25,61-62
+design/TODO.md
+  41bfb14b36cd4bde 111-113,178-188
+design/20-character/PRD.md
+  41bfb14b36cd4bde 33-35
+data/assets/icons/stat_number_label_settings.tres
+  41bfb14b36cd4bde 1-10
+sences/player.tscn
+  41bfb14b36cd4bde 13,322,324-329,331,338-339,341-347
+sences/mob.tscn
+  41bfb14b36cd4bde 6-8,43-74
+design/00-overview/constraints.md
+  41bfb14b36cd4bde 21,28
+tools/probe/character_probe.gd
+  41bfb14b36cd4bde 94-117,193-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "3c109ac6e7e330f4133bab4d6cc53e3b8122b065",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 158,
+      "total_deletions": 22,
+      "accepted_lines": 155,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/20-character/PRD.md": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "sences/mob.tscn": {
+          "additions": 35,
+          "accepted_lines": 35
+        },
+        "sences/player.tscn": {
+          "additions": 18,
+          "deletions": 16,
+          "accepted_lines": 18
+        },
+        "scripts/player.gd": {
+          "additions": 27,
+          "accepted_lines": 27
+        },
+        "design/TODO.md": {
+          "additions": 14,
+          "accepted_lines": 14
+        },
+        "design/00-overview/constraints.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "data/assets/icons/stat_number_label_settings.tres": {
+          "additions": 10,
+          "accepted_lines": 10
+        },
+        "design/20-character/DESIGN.md": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/hp_overlay.gd": {
+          "additions": 5,
+          "deletions": 1,
+          "accepted_lines": 5
+        },
+        "tools/probe/character_probe.gd": {
+          "additions": 43,
+          "deletions": 3,
+          "accepted_lines": 40
+        }
+      }
+    }
+  }
+}
