@@ -152,6 +152,12 @@ var aim_dir := Vector2.UP      # 发射方向（单位向量）。鼠标压在�
 @onready var base_sprite: Node2D = get_node_or_null("base") as Node2D
 @onready var base_origin_rotation: float = base_sprite.rotation if base_sprite != null else 0.0
 @onready var base_origin_position: Vector2 = base_sprite.position if base_sprite != null else Vector2.ZERO
+## 底座上的攻击/血量数值图标（可选：旧场景可以没有）。挂在 base/{atk,hp}，数字在各自的
+## value Label 里；只在未选中时显示（选中时收起，别挡选中/瞄准表现）。
+@onready var atk_icon: Node2D = get_node_or_null("base/atk") as Node2D
+@onready var hp_icon: Node2D = get_node_or_null("base/hp") as Node2D
+@onready var atk_value_label: Label = get_node_or_null("base/atk/value") as Label
+@onready var hp_value_label: Label = get_node_or_null("base/hp/value") as Label
 @onready var max_tilt: float = deg_to_rad(max_tilt_deg)
 @onready var line_2d := get_node_or_null("../AimLine") as Line2D
 @onready var idle_width: float = line_2d.width if line_2d != null else 1.0
@@ -279,6 +285,7 @@ func reset_to_home() -> void:
 	# 有定义时，基础属性从定义重新取；没有定义时保留上面的 home_atk 兜底。
 	if character_def != null:
 		apply_character_def(character_def)
+	_update_stat_display()
 
 
 ## 碰撞回调：**只上报事实**。撞墙（StaticBody2D）直接过滤掉，
@@ -326,6 +333,25 @@ func _process(delta: float) -> void:
 
 	_update_sprite_tilt(delta)
 	_update_anim(delta)
+	_update_stat_display()
+
+
+## 底座数值图标：未选中才显示；数字直接读 atk / hp（唯一真相是棋子属性，
+## 不另存一份——受击、Debug 面板改值下一帧自动跟上）。
+func _update_stat_display() -> void:
+	var show_stats := not selected
+	if atk_icon != null:
+		atk_icon.visible = show_stats
+	if hp_icon != null:
+		hp_icon.visible = show_stats
+	if atk_value_label != null:
+		var atk_text := str(atk)
+		if atk_value_label.text != atk_text:
+			atk_value_label.text = atk_text
+	if hp_value_label != null:
+		var hp_text := str(maxi(hp, 0))
+		if hp_value_label.text != hp_text:
+			hp_value_label.text = hp_text
 
 
 # ---------- 动画状态 ----------
@@ -441,6 +467,7 @@ func set_selected(on: bool) -> void:
 		end_aim() # 顺带清掉圈/弩机/瞄准线，否则取消选中后线上还留着上一笔
 	if aura_material != null:
 		aura_material.set_shader_parameter(&"aura_width", aura_width_selected if on else 0.0)
+	_update_stat_display()
 
 ## 进入矢量调整（第一次点选棋子）。力度从 0 开始，方向沿用上一次。
 func begin_aim() -> void:

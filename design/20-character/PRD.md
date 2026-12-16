@@ -30,6 +30,9 @@
 > **M1c 形象装载已落地（2026-12-16）**：6 个角色（id = 立绘文件名）各带自己的 `sprite_frames` + `visual_*`；
 > 角色池（id → `CharacterDef` 映射表）扩为 6 名；`RosterDef` 升级为卡组构筑（每格 `BuildSlot` =
 > 角色 id + 卡组，卡组暂 null）；`BattleSetup._ready()` 装载构筑后 6 枚棋子渲染各自角色。
+> **2026-12-16 数值图标已落地**：敌我底座 `base/{atk,hp}`（剑金币 / 血滴）挂 `Sprite2D` +
+> 数字 `Label`（Belwe Gotisch 数字，共享 LabelSettings，白字深棕描边）；**仅未选中时显示**；
+> 数字每帧读 `atk` / `hp`（受击、Debug 面板改值自动跟上）；`hp_overlay` 头顶调试数字默认关闭（`draw_piece_stats = false`）。
 > **未实现**：伤害的**表现**（数字跳出、撞击反馈）、**技能系统**、召唤物、独立 `Combatant`、
 > **构筑页面**、特性执行、表情切换系统。
 > **事件队列/物理冻结与 ZOC 已在回合模块落地**（见 [10-turn DESIGN](../10-turn/DESIGN.md)），

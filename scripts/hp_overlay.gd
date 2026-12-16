@@ -20,6 +20,9 @@ const PIECE_GROUP := &"pieces"
 ## 是否画控制域圆。**没有它玩家看不见 ZOC，"围攻"就没法规划** ——
 ## 这跟"看不见的系统"是同一条教训。最终形态（做进美术、或做成地面高亮）归用户。
 @export var draw_zoc: bool = true
+## 是否画头顶的调试数字（ATK / 血量 / 角色名）。底座数值图标 + 数字上线后默认关，
+## 免得两套数字叠在一起；调试需要时在编辑器里勾上。
+@export var draw_piece_stats: bool = false
 ## Debug-lite：在行动角色 ZOC 内的每个敌方头顶画「×覆盖数」。由 DebugPanel 切换。
 @export var show_coverer_counts: bool = false
 
@@ -55,7 +58,8 @@ func _draw() -> void:
 		_draw_zoc()
 	if show_coverer_counts:
 		_draw_coverer_counts()
-	_draw_piece_hp()
+	if draw_piece_stats:
+		_draw_piece_hp()
 
 
 ## 画出**此刻行动那一方**的控制域圆。行动角色的那个画亮一些 ——

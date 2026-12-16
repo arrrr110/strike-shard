@@ -91,6 +91,30 @@ func _run() -> void:
 		_check_slot(player_slots, player_builds, i, "我方(reset)")
 		_check_slot(enemy_slots, enemy_builds, i, "敌方(reset)")
 
+	print("\n-- 底座数值图标：未选中显示、选中隐藏、数字跟随属性 --")
+	var sp = player_slots.get(0)
+	var sp_atk_icon: Node2D = null
+	var sp_hp_icon: Node2D = null
+	var sp_hp_label: Label = null
+	if sp != null:
+		sp_atk_icon = sp.get_node_or_null("base/atk") as Node2D
+		sp_hp_icon = sp.get_node_or_null("base/hp") as Node2D
+		sp_hp_label = sp.get_node_or_null("base/hp/value") as Label
+	_check(sp_atk_icon != null and sp_hp_icon != null and sp_hp_label != null,
+			"底座 atk/hp 图标与数字 Label 存在")
+	if sp != null and sp_atk_icon != null and sp_hp_icon != null and sp_hp_label != null:
+		_check(sp_atk_icon.visible and sp_hp_icon.visible, "未选中时显示 atk/hp 图标")
+		sp.call("set_selected", true)
+		_check(not sp_atk_icon.visible and not sp_hp_icon.visible, "选中后 atk/hp 图标隐藏")
+		sp.call("set_selected", false)
+		_check(sp_atk_icon.visible and sp_hp_icon.visible, "取消选中后恢复显示")
+		var old_hp := int(sp.get("hp"))
+		sp.set("hp", 3)
+		sp.call("_update_stat_display")
+		_check(sp_hp_label.text == "3", "hp 改值后数字同步（%s）" % sp_hp_label.text)
+		sp.set("hp", old_hp)
+		sp.call("_update_stat_display")
+
 	print("\n-- 合法换构筑：只改 RosterDef，棋子属性与形象跟着换 --")
 	var player_ids := _build_ids(player_builds)
 	var enemy_ids := _build_ids(enemy_builds)
@@ -166,6 +190,22 @@ func _check_slot(slots: Dictionary, builds: Array, i: int, side: String) -> void
 	_check(int(p.get("hp")) == int(def.get("max_hp")),
 			"%s slot%d hp 从 max_hp 起" % [side, i])
 	_check_visual(p, def, side, i)
+	_check_stat_display(p, def, side, i)
+
+
+func _check_stat_display(p: RigidBody2D, def: Resource, side: String, i: int) -> void:
+	var atk_label := p.get_node_or_null("base/atk/value") as Label
+	var hp_label := p.get_node_or_null("base/hp/value") as Label
+	_check(atk_label != null and hp_label != null,
+			"%s slot%d 底座 atk/hp 数字 Label 存在" % [side, i])
+	if atk_label == null or hp_label == null:
+		return
+	_check(atk_label.label_settings != null and atk_label.label_settings.font != null,
+			"%s slot%d 数字 Label 配置了字体" % [side, i])
+	_check(atk_label.text == str(int(def.get("atk"))),
+			"%s slot%d atk 数字 = 定义 atk（%s）" % [side, i, atk_label.text])
+	_check(hp_label.text == str(int(p.get("hp"))),
+			"%s slot%d hp 数字 = 当前 hp（%s）" % [side, i, hp_label.text])
 
 
 func _check_visual(p: RigidBody2D, def: Resource, side: String, i: int) -> void:

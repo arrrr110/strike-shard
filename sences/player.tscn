@@ -4,10 +4,13 @@
 [ext_resource type="Texture2D" uid="uid://bmkhrwc1bg5kk" path="res://dodge_the_creeps_2d_assets/Tiny Swords (Update 010)/Factions/Knights/Troops/Warrior/Red/Warrior_Red.png" id="3_2tqca"]
 [ext_resource type="Texture2D" uid="uid://bpcbrqiehwi2k" path="res://data/assets/bases/base_wood.png" id="3_427ck"]
 [ext_resource type="Texture2D" uid="uid://so36g277gk3u" path="res://dodge_the_creeps_2d_assets/Tiny Swords (Update 010)/Factions/Knights/Troops/Warrior/Yellow/Warrior_Yellow.png" id="4_5s88j"]
+[ext_resource type="Texture2D" uid="uid://jubeaiqkqtt1" path="res://data/assets/icons/icon_hp_drop.png" id="4_g5wiu"]
 [ext_resource type="Texture2D" uid="uid://ces30301qxilc" path="res://dodge_the_creeps_2d_assets/SS-TCG/zhangfei_spritesheet_16f.png" id="5_5s88j"]
 [ext_resource type="Shader" uid="uid://o6rgf77pge1i" path="res://shaders/aura.gdshader" id="5_aura"]
+[ext_resource type="Texture2D" uid="uid://dna7bvfvvf0oi" path="res://data/assets/icons/icon_attack_coin.png" id="5_f6mj8"]
 [ext_resource type="Texture2D" uid="uid://s38ats7g82jt" path="res://data/characters/visuals/silver_spear.png" id="5_isc1k"]
 [ext_resource type="Texture2D" uid="uid://bifcv5gsj1pgl" path="res://dodge_the_creeps_2d_assets/抠图需求 (1) (1).png" id="7_isc1k"]
+[ext_resource type="LabelSettings" path="res://data/assets/icons/stat_number_label_settings.tres" id="8_statnum"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_5s88j"]
 bounce = 0.8
@@ -311,6 +314,38 @@ position = Vector2(1, 0)
 scale = Vector2(0.18, 0.18)
 sprite_frames = SubResource("SpriteFrames_6strp")
 
+[node name="hp" type="Sprite2D" parent="base" unique_id=1531602906]
+position = Vector2(155, -27)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("4_g5wiu")
+
+[node name="value" type="Label" parent="base/hp" unique_id=1765950172]
+offset_left = -128.0
+offset_top = -128.0
+offset_right = 128.0
+offset_bottom = 128.0
+mouse_filter = 2
+label_settings = ExtResource("8_statnum")
+text = "70"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="atk" type="Sprite2D" parent="base" unique_id=142336522]
+position = Vector2(-155, -27)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("5_f6mj8")
+
+[node name="value" type="Label" parent="base/atk" unique_id=1158345045]
+offset_left = -128.0
+offset_top = -128.0
+offset_right = 128.0
+offset_bottom = 128.0
+mouse_filter = 2
+label_settings = ExtResource("8_statnum")
+text = "10"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=12856946]
 material = SubResource("ShaderMaterial_aura")
 position = Vector2(0, -43)
@@ -318,7 +353,6 @@ scale = Vector2(0.5, 0.5)
 sprite_frames = SubResource("SpriteFrames_joqdt")
 animation = &"idle"
 autoplay = "idle"
-flip_h = true
 
 [node name="ChargeRing" type="Line2D" parent="." unique_id=1266834755]
 top_level = true

@@ -3,6 +3,9 @@
 [ext_resource type="Texture2D" uid="uid://bpcbrqiehwi2k" path="res://data/assets/bases/base_wood.png" id="2_jd758"]
 [ext_resource type="Script" uid="uid://blix3o11fdnmx" path="res://scripts/player.gd" id="3_playergd"]
 [ext_resource type="Texture2D" uid="uid://11x6o0v3habe" path="res://data/characters/visuals/yellow_bandana_sword.png" id="3_waq41"]
+[ext_resource type="Texture2D" uid="uid://jubeaiqkqtt1" path="res://data/assets/icons/icon_hp_drop.png" id="4_g5wiu"]
+[ext_resource type="Texture2D" uid="uid://dna7bvfvvf0oi" path="res://data/assets/icons/icon_attack_coin.png" id="5_f6mj8"]
+[ext_resource type="LabelSettings" path="res://data/assets/icons/stat_number_label_settings.tres" id="6_statnum"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_mob"]
 bounce = 0.8
@@ -36,6 +39,38 @@ shape = SubResource("CircleShape2D_6strp")
 [node name="base" type="Sprite2D" parent="." unique_id=207385872]
 scale = Vector2(0.18, 0.18)
 texture = ExtResource("2_jd758")
+
+[node name="hp" type="Sprite2D" parent="base" unique_id=1531602906]
+position = Vector2(155, -27)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("4_g5wiu")
+
+[node name="value" type="Label" parent="base/hp" unique_id=1765950172]
+offset_left = -128.0
+offset_top = -128.0
+offset_right = 128.0
+offset_bottom = 128.0
+mouse_filter = 2
+label_settings = ExtResource("6_statnum")
+text = "70"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="atk" type="Sprite2D" parent="base" unique_id=142336522]
+position = Vector2(-155, -27)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("5_f6mj8")
+
+[node name="value" type="Label" parent="base/atk" unique_id=1158345045]
+offset_left = -128.0
+offset_top = -128.0
+offset_right = 128.0
+offset_bottom = 128.0
+mouse_filter = 2
+label_settings = ExtResource("6_statnum")
+text = "10"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=191182854]
 position = Vector2(0, -43)
