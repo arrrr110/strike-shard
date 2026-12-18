@@ -1,0 +1,103 @@
+design/README.md
+  41bfb14b36cd4bde 12,22-23
+scripts/hp_overlay.gd
+  41bfb14b36cd4bde 39
+design/20-character/PRD.md
+  41bfb14b36cd4bde 36-40,313,316,320-322,336-345,435
+sences/mob.tscn
+  41bfb14b36cd4bde 9,17-21,47,84
+design/TODO.md
+  41bfb14b36cd4bde 114-122
+tools/probe/presentation_probe.gd
+  41bfb14b36cd4bde 1-237
+shaders/aura.gdshader
+  41bfb14b36cd4bde 61-75
+design/20-character/DESIGN.md
+  41bfb14b36cd4bde 3,7,11-14,516-517,543,545,547-548,584-587,600,602-628,657-658
+tools/verify.sh
+  41bfb14b36cd4bde 24-25,31
+scripts/turn_controller.gd
+  41bfb14b36cd4bde 59-64,73-137,301,319-320,324-325
+scripts/piece_visual.gd
+  41bfb14b36cd4bde 1-114
+scripts/player.gd
+  41bfb14b36cd4bde 54,56-68,161-162,198-199,208-211,249-252,297-298,474-482,484-523,532-543,905-907
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "453a01b7e304d527d98c161c928819c716181a42",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 631,
+      "total_deletions": 70,
+      "accepted_lines": 627,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "scripts/piece_visual.gd": {
+          "additions": 114,
+          "accepted_lines": 114
+        },
+        "tools/probe/presentation_probe.gd": {
+          "additions": 237,
+          "accepted_lines": 237
+        },
+        "scripts/hp_overlay.gd": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "design/TODO.md": {
+          "additions": 9,
+          "accepted_lines": 9
+        },
+        "sences/mob.tscn": {
+          "additions": 9,
+          "accepted_lines": 9
+        },
+        "design/20-character/PRD.md": {
+          "additions": 22,
+          "deletions": 6,
+          "accepted_lines": 21
+        },
+        "scripts/player.gd": {
+          "additions": 96,
+          "deletions": 28,
+          "accepted_lines": 93
+        },
+        "design/20-character/DESIGN.md": {
+          "additions": 46,
+          "deletions": 20,
+          "accepted_lines": 46
+        },
+        "tools/verify.sh": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "design/README.md": {
+          "additions": 3,
+          "deletions": 2,
+          "accepted_lines": 3
+        },
+        "shaders/aura.gdshader": {
+          "additions": 15,
+          "deletions": 7,
+          "accepted_lines": 15
+        },
+        "scripts/turn_controller.gd": {
+          "additions": 76,
+          "deletions": 3,
+          "accepted_lines": 76
+        }
+      }
+    }
+  }
+}
