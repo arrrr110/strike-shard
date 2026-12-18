@@ -1,0 +1,230 @@
+data/assets/effects/slash_poisonous.png.import
+  b7df842ae042c43f 1-40
+sences/main.tscn
+  b7df842ae042c43f 12,152,154-155
+tools/verify.sh
+  b7df842ae042c43f 5,24-25,31,108-113,126-141
+data/assets/effects/explosion.png.import
+  b7df842ae042c43f 1-40
+data/assets/icons/stat_number_label_settings.tres
+  41bfb14b36cd4bde 3
+data/assets/effects/slash_fire.png.import
+  b7df842ae042c43f 1-40
+tools/probe/vfx_probe.gd
+  b7df842ae042c43f 1-225
+data/assets/effects/slash_water.png.import
+  b7df842ae042c43f 1-40
+scripts/vfx.gd
+  b7df842ae042c43f 1-29,31-127
+data/assets/fonts/BelweGotisch-VGRB.ttf.import
+  41bfb14b36cd4bde 1-36
+tools/cut_effects.py
+  b7df842ae042c43f 1-97
+data/assets/effects/slash_double_wind.png.import
+  b7df842ae042c43f 1-40
+scripts/game_flow.gd
+  b7df842ae042c43f 154-155,186,565-566,630-632,634-637,653,657-658,808-809,896-900,918-951
+design/README.md
+  b7df842ae042c43f 16,23
+data/assets/effects/slash_lightning.png.import
+  b7df842ae042c43f 1-40
+scripts/vfx.gd.uid
+  b7df842ae042c43f 1
+design/50-presentation/PRD.md
+  b7df842ae042c43f 1-48
+design/TODO.md
+  b7df842ae042c43f 123-130
+AGENTS.md
+  b7df842ae042c43f 28-29,52
+  41bfb14b36cd4bde 24-27
+sences/player.tscn
+  41bfb14b36cd4bde 8,10,86
+data/assets/effects/slash_ultimate.png.import
+  b7df842ae042c43f 1-40
+data/assets/crossbow/crossbow_parts.png.import
+  41bfb14b36cd4bde 1-40
+scripts/player.gd
+  b7df842ae042c43f 485-492
+design/50-presentation/board-and-numbers.md
+  b7df842ae042c43f 35-37
+data/README.md
+  41bfb14b36cd4bde 1-2,9-11,13,47-51,53
+  b7df842ae042c43f 3-8,12,14-46,52,54-55
+design/50-presentation/timeline-and-markers.md
+  b7df842ae042c43f 9-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "2630080369c4fe7fd5244c61dfb15a7a47f5c674",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 118,
+      "total_deletions": 273,
+      "accepted_lines": 96,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "additions": 42,
+          "deletions": 2,
+          "accepted_lines": 40
+        },
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "additions": 38,
+          "deletions": 2,
+          "accepted_lines": 36
+        },
+        "data/assets/icons/stat_number_label_settings.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "data/README.md": {
+          "additions": 30,
+          "accepted_lines": 12
+        },
+        "AGENTS.md": {
+          "additions": 4,
+          "accepted_lines": 4
+        },
+        "sences/player.tscn": {
+          "additions": 3,
+          "deletions": 268,
+          "accepted_lines": 3
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 985,
+      "total_deletions": 39,
+      "accepted_lines": 974,
+      "overriden_lines": 2,
+      "per_file_stats": {
+        "scripts/vfx.gd.uid": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/player.gd": {
+          "additions": 8,
+          "accepted_lines": 8
+        },
+        "scripts/piece_visual.gd": {
+          "additions": 4,
+          "deletions": 1,
+          "accepted_lines": 4
+        },
+        "design/20-character/DESIGN.md": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "AGENTS.md": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "scripts/vfx.gd": {
+          "additions": 127,
+          "accepted_lines": 126,
+          "overriden_lines": 1
+        },
+        "design/50-presentation/PRD.md": {
+          "additions": 48,
+          "accepted_lines": 48
+        },
+        "data/assets/effects/slash_fire.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/README.md": {
+          "additions": 45,
+          "deletions": 20,
+          "accepted_lines": 43
+        },
+        "tools/probe/presentation_probe.gd": {
+          "additions": 30,
+          "accepted_lines": 30
+        },
+        "data/assets/effects/explosion.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "design/50-presentation/board-and-numbers.md": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "data/assets/effects/slash_poisonous.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "tools/probe/vfx_probe.gd": {
+          "additions": 235,
+          "deletions": 6,
+          "accepted_lines": 229
+        },
+        "tools/verify.sh": {
+          "additions": 26,
+          "deletions": 4,
+          "accepted_lines": 26
+        },
+        "data/assets/effects/slash_double_wind.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/effects/slash_water.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "sences/main.tscn": {
+          "additions": 6,
+          "deletions": 1,
+          "accepted_lines": 4,
+          "overriden_lines": 1
+        },
+        "data/assets/effects/slash_ultimate.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "design/50-presentation/timeline-and-markers.md": {
+          "additions": 3,
+          "deletions": 2,
+          "accepted_lines": 3
+        },
+        "tools/cut_effects.py": {
+          "additions": 97,
+          "accepted_lines": 97
+        },
+        "design/TODO.md": {
+          "additions": 8,
+          "accepted_lines": 8
+        },
+        "data/assets/effects/slash_lightning.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "design/README.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "scripts/game_flow.gd": {
+          "additions": 56,
+          "deletions": 3,
+          "accepted_lines": 56
+        }
+      }
+    }
+  }
+}
