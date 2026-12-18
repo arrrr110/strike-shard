@@ -151,6 +151,8 @@ var _phase_label: Label = null
 var _end_turn_button: Button = null
 var _reset_button: Button = null
 var _camera: ShakeCamera = null
+## 结算特效宿主（世界层节点，见 scripts/vfx.gd）。缺席时静默跳过：表现不该拦住规则。
+var _vfx: Vfx = null
 var _owner_hp_label: Label = null
 
 
@@ -181,6 +183,7 @@ func _ready() -> void:
 	if _reset_button != null:
 		_reset_button.pressed.connect(reset_match)
 	_camera = get_node_or_null("../ShakeCamera") as ShakeCamera
+	_vfx = get_node_or_null("../Vfx") as Vfx
 	_owner_hp_label = get_node_or_null("../UI/OwnerHp") as Label
 	owner_hp_changed.connect(_on_owner_hp_changed)
 	owner_pending_damage_changed.connect(_on_owner_pending_damage_changed)
@@ -559,6 +562,8 @@ func reset_match() -> void:
 	_clear_impact_freeze()
 	if _camera != null and is_instance_valid(_camera):
 		_camera.stop()
+	if _vfx != null and is_instance_valid(_vfx):
+		_vfx.clear() # 旧一局的刀光/爆炸别飘进新一局
 
 	if _turn_controller != null and is_instance_valid(_turn_controller):
 		_turn_controller.clear_selection()
@@ -622,8 +627,14 @@ func _resolve_collision(a: RigidBody2D, b: RigidBody2D) -> void:
 			_freeze_actor = a
 		return
 	# 2. 默认路径：碰撞流畅度优先，伤害立即结算；棋子继续运动
-	var worst := maxi(_exchange(a, b), _exchange(b, a))
+	var dealt_ab := _exchange(a, b)
+	var dealt_ba := _exchange(b, a)
+	var worst := maxi(dealt_ab, dealt_ba)
 	_shake_for_damage(worst)
+	# 刀光 = 造成伤害的表演，单向（行动角色 → 被撞者，和 attack/be_hit 同一约定）。
+	# 没打出伤害（atk <= 0）就不演"造成伤害"。
+	if dealt_ab > 0:
+		_play_slash(a, b)
 
 
 ## 把 amount 点伤害打到 defender 身上。**伤害去向的唯一出口**（碰撞与 ZOC 共用）。
@@ -639,9 +650,12 @@ func _apply_damage_to(defender: RigidBody2D, amount: int) -> int:
 		return 0
 	if defender.hp <= 0:
 		add_owner_pending_damage(defender.owner_id, amount)
+		_play_explosion(defender) # 已 0 血再挨打（伤害进待结算池）
 		return amount
 	var absorbed: int = mini(amount, defender.hp)
 	defender.hp -= absorbed
+	if defender.hp <= 0:
+		_play_explosion(defender) # 这一下打到 0 血
 	return absorbed
 
 
@@ -791,6 +805,8 @@ func _strike_zoc() -> void:
 	for p in _zoc_coverers:
 		if is_instance_valid(p):
 			p.play_attack(_zoc_target) # 参与围攻的每一枚都转向目标
+			if p.atk > 0:
+				_play_slash(p, _zoc_target) # 每个罩住目标的 coverer 各一道刀光（按各自方向）
 	_zoc_target.play_be_hit()
 	var dealt := _apply_damage_to(_zoc_target, _zoc_damage) # 单向：只有目标掉血
 	if dealt > 0:
@@ -877,8 +893,11 @@ func _end_freeze() -> void:
 		var a: RigidBody2D = pair[0]
 		var b: RigidBody2D = pair[1]
 		if is_instance_valid(a) and is_instance_valid(b):
-			worst = maxi(worst, _exchange(a, b)) # 双向：双方各打出自己的 atk
-			worst = maxi(worst, _exchange(b, a))
+			var dealt_ab := _exchange(a, b) # 双向：双方各打出自己的 atk
+			var dealt_ba := _exchange(b, a)
+			worst = maxi(worst, maxi(dealt_ab, dealt_ba))
+			if dealt_ab > 0:
+				_play_slash(a, b) # 刀光在伤害落地这一拍（解冻结算）放，和抖动同拍
 	_shake_for_damage(worst)
 
 
@@ -894,6 +913,40 @@ func _shake_for_damage(amount: int) -> void:
 		return
 	if _camera != null and is_instance_valid(_camera):
 		_camera.shake_for_damage(amount)
+
+
+## 刀光（**造成伤害**的表演，2026-12-18）：从攻击者视觉中心指向受击者视觉中心，落在受击者处。
+## **单向**（沿用 attack / be_hit 的单向约定）：碰撞里只有行动角色朝被撞者放；
+## ZOC 里每个罩住目标的 coverer 各放一道（按各自方向）。与抖动同样是**临时直连**，
+## 时间线落地后挪到 `hit` 标记上（见 design/50-presentation/timeline-and-markers.md）。
+func _play_slash(attacker: Node2D, target: Node2D) -> void:
+	if _vfx == null or not is_instance_valid(_vfx):
+		return
+	if attacker == null or not is_instance_valid(attacker):
+		return
+	if target == null or not is_instance_valid(target):
+		return
+	_vfx.play_slash(_visual_center_of(attacker), _visual_center_of(target))
+
+
+## 爆炸（**受到伤害**的表演）：**只在 0 血 / 伤害进待结算池时**播（2026-12-18 用户决定）。
+## 触发点收在 `_apply_damage_to`（伤害去向的唯一出口），碰撞 / ZOC / 将来技能自动一致。
+func _play_explosion(target: Node2D) -> void:
+	if _vfx == null or not is_instance_valid(_vfx):
+		return
+	if target == null or not is_instance_valid(target):
+		return
+	_vfx.play_explosion(_visual_center_of(target))
+
+
+## 棋子的视觉中心（角色贴图中心，世界坐标）。棋子没这个方法（探针替身）就退回球心。
+func _visual_center_of(piece: Node2D) -> Vector2:
+	if piece == null or not is_instance_valid(piece):
+		return Vector2.ZERO
+	if piece.has_method(&"visual_center"):
+		var c: Vector2 = piece.call(&"visual_center")
+		return c
+	return piece.global_position
 
 
 ## 解冻 + 丢掉待结算的碰撞对。重置时用。

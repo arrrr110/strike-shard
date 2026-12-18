@@ -120,6 +120,14 @@
      "辉光+悬停"逼出来；`player.gd` 原有的 sprite/base transform 写入与 aura 开关全部收进它，
      没有留第二个写入者。`TurnController._piece_nodes` 缓存是性能红线逼出来的（不每帧分配）。
      残留：受击闪白/飘字、ZOC 两拍、0 血蒙版、伤害分档仍未实现。
+   - **2026-12-18 结算特效已落地**：`scripts/vfx.gd` + `main.tscn` 的 `Vfx` 节点
+     （Sprite2D `hframes` 横条序列帧：六款刀光 + 爆炸，导出 fps/scale；播完自毁、不碰物理）。
+     `game_flow.gd` 直连：碰撞/ZOC 放刀光（单向，行动角色/coverer → 目标），
+     `_apply_damage_to` 在 **0 血 / 进待结算池**时放爆炸；`reset_match()` 清空；`vfx_probe.gd` 进默认回归。
+     素材全部归口 `data/assets/effects/`（`tools/cut_effects.py` 可复现，`data/README.md` 登记规格/许可）；
+     `verify.sh` 新增「运行时引用只指向 data/」的归口检查。
+     对账：`Vfx` 是表现层薄组件（由"结算表演"逼出来，没有新建规则层中间产物）；时间线仍未实现，
+     刀光/爆炸和抖动一样是临时直连——时间线落地时一并挪到 `hit` 标记上。
    - **残留**：特性执行、构筑页面、敌方编成策略、表情切换系统（替代五个动画名）、角色预加载仍待后续。
 
 7. **M0-1 战斗规则路由（2026-12-14 已落地）**

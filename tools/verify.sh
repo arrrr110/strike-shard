@@ -2,7 +2,7 @@
 #
 # StrikeShard 机制验证入口。
 #
-#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则 + 角色装载（几秒）
+#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则 + 角色装载 + 表现层 + 结算特效（几秒）
 #   bash tools/verify.sh --energy     # 冻结/动能 A/B 测量（慢，约 20 秒）
 #   bash tools/verify.sh --all        # 默认回归 + 能量 A/B
 #   bash tools/verify.sh --fresh      # 丢掉临时副本重新导入（新加了美术资源后才需要）
@@ -21,14 +21,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # $TMPDIR 在 macOS 上以 `/` 结尾，去掉免得拼出双斜杠
 _TMP="${TMPDIR:-/tmp}"
 WORK="${STRIKESHARD_VERIFY_DIR:-${_TMP%/}/strikeshard-verify}"
-# 默认回归：机制链路 + M0-1 战斗规则 + 角色装载 + 角色表现层。--all 额外跑能量 A/B。
-PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd")
+# 默认回归：机制链路 + M0-1 战斗规则 + 角色装载 + 角色表现层 + 结算特效。--all 额外跑能量 A/B。
+PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "vfx_probe.gd")
 FRESH=0
 
 for arg in "$@"; do
   case "$arg" in
     --energy) PROBES=("energy_probe.gd") ;;
-    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "energy_probe.gd") ;;
+    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "vfx_probe.gd" "energy_probe.gd") ;;
     --fresh)  FRESH=1 ;;
     -h|--help)
       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
@@ -105,6 +105,12 @@ run_one() {
   local script="$1" out="$WORK/probe-out.txt" code
   "$GODOT_BIN" --headless --path "$WORK" --script "res://probe/$script" >"$out" 2>&1
   code=$?
+  # Godot 对"探针脚本本身解析失败"也返回 0 —— 只看退出码会把没跑起来的探针当通过。
+  # SCRIPT ERROR / 加载失败都算失败（正常探针输出里不该出现）。
+  if grep -qE 'SCRIPT ERROR|Failed to load script' "$out"; then
+    code=1
+    echo "  ✗ ${script} 脚本报错（解析/运行错误），本次结果无效" >&2
+  fi
   # 过滤已知噪声：Mob 的贴图还没配动画，每个物理帧刷一条警告（见 design/10-turn/DESIGN.md）。
   # 只掐这一个已知块（警告行 + 紧随的 5 行调用栈），别的原样放行。
   awk '
@@ -117,6 +123,22 @@ run_one() {
 }
 
 STATUS=0
+
+# ─── 素材归口纪律（AGENTS.md 关键约束 4 / data/README.md）──────────────
+# 真正被使用的素材必须住在 data/；运行时文件不得引用原始素材库。
+# 纪律写进脚本才算数：文档会被跳过，verify 每次都会跑这一眼。
+BAD_REFS="$(grep -rnE 'res://(dodge_the_creeps_2d_assets|reference)/' \
+  "$ROOT/scripts" "$ROOT/sences" "$ROOT/data" "$ROOT/shaders" "$ROOT/project.godot" 2>/dev/null \
+  | grep -v '\.import:' || true)"
+if [[ -n "$BAD_REFS" ]]; then
+  echo "✗ 素材归口违纪：运行时文件引用了 data/ 之外的素材库" >&2
+  echo "  先把素材归位到 data/ 并在 data/README.md 登记来源/许可：" >&2
+  echo "$BAD_REFS" >&2
+  STATUS=1
+else
+  echo "· 素材归口检查通过（运行时引用只指向 data/）"
+fi
+
 for probe in "${PROBES[@]}"; do
   run_one "$probe" || STATUS=$?
 done

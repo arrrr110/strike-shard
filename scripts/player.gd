@@ -482,6 +482,14 @@ func hit_test(pos: Vector2) -> bool:
 	return false
 
 
+## 角色贴图的视觉中心（世界坐标）。结算特效（刀光/爆炸）的落点用它——
+## 贴图整体悬在物理球心的上方（`visual_offset`），落在球心会打到脚底下。
+func visual_center() -> Vector2:
+	if sprite != null:
+		return sprite.global_position
+	return global_position
+
+
 ## 角色贴图的整帧矩形（中心点 = sprite.position，大小 = 当前帧贴图像素 × 节点 scale）。
 ## 用节点的全局变换换算，视觉缩放/倾斜都算进去；透明边也算命中（点到贴图范围即可）。
 func _hit_sprite_rect(pos: Vector2) -> bool:

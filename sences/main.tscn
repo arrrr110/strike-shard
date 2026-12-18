@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://bvy5shm8ufita" path="res://scripts/shake_camera.gd" id="7_shakecam"]
 [ext_resource type="Script" uid="uid://dfuie0x2o2sjx" path="res://scripts/enemy_bot.gd" id="8_enemybot"]
 [ext_resource type="Script" uid="uid://c25ogbu2anmyw" path="res://scripts/battle_setup.gd" id="9_battlesetup"]
+[ext_resource type="Script" uid="uid://fu0ln85j31uq" path="res://scripts/vfx.gd" id="10_vfx"]
 
 [sub_resource type="FontVariation" id="FontVariation_517ou"]
 
@@ -148,3 +149,7 @@ script = ExtResource("8_enemybot")
 
 [node name="HpOverlay" type="Node2D" parent="." unique_id=2053918702]
 script = ExtResource("6_hpoverlay")
+
+[node name="Vfx" type="Node2D" parent="." unique_id=2083473345]
+z_index = 2000
+script = ExtResource("10_vfx")

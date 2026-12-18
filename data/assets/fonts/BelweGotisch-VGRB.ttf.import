@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://cvql8o6p07g7i"
-path="res://.godot/imported/BelweGotisch-VGRB.ttf-c34bb7d55e25fd88a6f405e6f23f02ec.fontdata"
+path="res://.godot/imported/BelweGotisch-VGRB.ttf-b38050e79f281012379b244bfb419e52.fontdata"
 
 [deps]
 
-source_file="res://dodge_the_creeps_2d_assets/fonts/BelweGotisch-VGRB.ttf"
-dest_files=["res://.godot/imported/BelweGotisch-VGRB.ttf-c34bb7d55e25fd88a6f405e6f23f02ec.fontdata"]
+source_file="res://data/assets/fonts/BelweGotisch-VGRB.ttf"
+dest_files=["res://.godot/imported/BelweGotisch-VGRB.ttf-b38050e79f281012379b244bfb419e52.fontdata"]
 
 [params]
 

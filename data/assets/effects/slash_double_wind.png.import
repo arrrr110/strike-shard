@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bifcv5gsj1pgl"
-path="res://.godot/imported/抠图需求 (1) (1).png-a55e074507bf8fcd15ebce1506d0aef6.ctex"
+uid="uid://dmxfppwny0r2w"
+path="res://.godot/imported/slash_double_wind.png-cb7146fb5eef9944ad665dbe382dbbf2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://dodge_the_creeps_2d_assets/抠图需求 (1) (1).png"
-dest_files=["res://.godot/imported/抠图需求 (1) (1).png-a55e074507bf8fcd15ebce1506d0aef6.ctex"]
+source_file="res://data/assets/effects/slash_double_wind.png"
+dest_files=["res://.godot/imported/slash_double_wind.png-cb7146fb5eef9944ad665dbe382dbbf2.ctex"]
 
 [params]
 
