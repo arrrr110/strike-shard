@@ -36,7 +36,7 @@ var _game_flow: Node = null
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
-	z_index = 100 # 保证画在棋子之上
+	z_index = 2000 # 保证画在棋子之上（棋子按 y 排 z_index，最高约 1600：见 PieceVisual.tick）
 	_game_flow = get_tree().get_first_node_in_group(&"game_flow")
 	# Debug-lite 面板：只在 debug 构建、非 headless 时创建。
 	# 脚本无条件 load 一次，让 headless 探针也能抓到语法错误；但不实例化。

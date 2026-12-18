@@ -6,12 +6,19 @@
 [ext_resource type="Texture2D" uid="uid://jubeaiqkqtt1" path="res://data/assets/icons/icon_hp_drop.png" id="4_g5wiu"]
 [ext_resource type="Texture2D" uid="uid://dna7bvfvvf0oi" path="res://data/assets/icons/icon_attack_coin.png" id="5_f6mj8"]
 [ext_resource type="LabelSettings" path="res://data/assets/icons/stat_number_label_settings.tres" id="6_statnum"]
+[ext_resource type="Shader" uid="uid://o6rgf77pge1i" path="res://shaders/aura.gdshader" id="7_aura"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_mob"]
 bounce = 0.8
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_6strp"]
 radius = 16.03122
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_aura"]
+resource_local_to_scene = true
+shader = ExtResource("7_aura")
+shader_parameter/aura_width = 0.0
+shader_parameter/aura_color = Color(1, 1, 1, 1)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_joqdt"]
 animations = [{
@@ -37,6 +44,7 @@ owner_id = 1
 shape = SubResource("CircleShape2D_6strp")
 
 [node name="base" type="Sprite2D" parent="." unique_id=207385872]
+material = SubResource("ShaderMaterial_aura")
 scale = Vector2(0.18, 0.18)
 texture = ExtResource("2_jd758")
 
@@ -73,6 +81,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=191182854]
+material = SubResource("ShaderMaterial_aura")
 position = Vector2(0, -43)
 scale = Vector2(0.5, 0.5)
 sprite_frames = SubResource("SpriteFrames_joqdt")

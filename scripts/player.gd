@@ -51,8 +51,21 @@ var hp: int = 0
 ## 略大于碰撞圆半径（16.03），点到贴图边缘也算命中。
 @export_range(8.0, 64.0, 1.0) var pick_radius: float = 20.0
 ## 选中时的高亮描边宽度。单位是【贴图像素】，屏上厚度 = 该值 × AnimatedSprite2D 的 scale
-##（本项目 scale = 0.3，所以 6.0 ≈ 屏上 1.8px）。设成 0 就是不显示高亮。
+##（本项目 scale = 0.5，所以 6.0 ≈ 屏上 3px）。设成 0 就是不显示高亮。
 @export_range(0.0, 24.0, 0.5) var aura_width_selected: float = 6.0
+## 可选择（绿）/ 敌方目标（红）的描边宽度（单位同上）。
+@export_range(0.0, 24.0, 0.5) var aura_width_glow: float = 4.0
+## 三种语义辉光色（由 TurnController 裁决状态；见 PieceVisual.Glow）。
+## 色值参考 design/B站AI生成炉石传说分析.md：可攻击 #50ff76 / 选中 #ffe46c / 合法目标 #ff5038。
+@export var glow_color_selectable: Color = Color(0.3137255, 1.0, 0.4627451, 1.0)   # #50ff76
+@export var glow_color_selected: Color = Color(1.0, 0.8941177, 0.4235294, 1.0)     # #ffe46c
+@export var glow_color_target: Color = Color(1.0, 0.3137255, 0.2196078, 1.0)       # #ff5038
+
+@export_group("悬停")
+## 鼠标 cover 时可选择棋子整体贴图上浮的像素（纯视觉偏移，不碰物理）。
+@export var hover_lift_px: float = 5.0
+## 上浮 / 复原的平滑速度（指数逼近；越大越快）。
+@export_range(1.0, 60.0, 1.0) var hover_stiffness: float = 16.0
 
 @export_group("运动")
 ## 滚动阻力减速（px/s²）：停止时间 = v₀ / decel，滚动距离 = v₀² / (2 · decel)
@@ -145,13 +158,9 @@ var aim_dir := Vector2.UP      # 发射方向（单位向量）。鼠标压在�
 @onready var body_radius: float = _read_body_radius() # 预测路径要在棋盘内缩一个半径
 ## 撞墙的**有效**弹性：把球和墙两边的 bounce 都读出来，按 Godot 自己的规则合并。
 @onready var wall_bounce: float = _effective_bounce()
-@onready var sprite_base_rotation: float = sprite.rotation if sprite != null else 0.0 # 场景里设的基准朝向（Mob 被覆盖成 -90°）
-@onready var sprite_base_position: Vector2 = sprite.position if sprite != null else Vector2.ZERO
-## 底座贴图（可选，mob.tscn 没有）。**必须与角色贴图同为刚体的直接子节点**：
-## 跟着刚体的位置走，但视觉朝向不随刚体自转（在 _update_sprite_tilt 里抵消旋转）。
+## 底座贴图（player.tscn 是 AnimatedSprite2D，mob.tscn 是 Sprite2D）。**必须在根节点下**：
+## 跟着刚体的位置走，但视觉朝向不随刚体自转（在 PieceVisual.tick 里抵消旋转）。
 @onready var base_sprite: Node2D = get_node_or_null("base") as Node2D
-@onready var base_origin_rotation: float = base_sprite.rotation if base_sprite != null else 0.0
-@onready var base_origin_position: Vector2 = base_sprite.position if base_sprite != null else Vector2.ZERO
 ## 底座上的攻击/血量数值图标（可选：旧场景可以没有）。挂在 base/{atk,hp}，数字在各自的
 ## value Label 里；只在未选中时显示（选中时收起，别挡选中/瞄准表现）。
 @onready var atk_icon: Node2D = get_node_or_null("base/atk") as Node2D
@@ -186,6 +195,8 @@ var _lower_base_position := Vector2.ZERO
 ## 发射"激发"表现：弩机在发射点多留 fire_hold_sec，然后隐藏。
 var _firing := false
 var _fire_left := 0.0
+## 薄表现组件（_ready 里创建并挂为子节点）：贴图变换 / 辉光 / 悬停 / 层级的唯一写入者。
+var _visual: PieceVisual = null
 
 ## 与**另一枚棋子**撞上了（撞四壁不算）。只上报事实，不判断要不要结算、更不自己扣血——
 ## 结算规则属于规则层（见 game_flow.gd 的 `_resolve_collision`）。
@@ -194,6 +205,10 @@ signal bumped(other: RigidBody2D)
 
 func _ready() -> void:
 	aim_dir = Vector2.UP
+	_visual = PieceVisual.new()
+	_visual.name = "PieceVisual"
+	add_child(_visual)
+	_visual.setup(self)
 	_build_charge_ring()
 	_cache_crossbow_base()
 	_hide_aim_visuals()
@@ -231,10 +246,10 @@ func apply_character_def(def: CharacterDef) -> void:
 		# 场景里为旧贴图留的 AnimatedSprite2D.offset 补偿不跟定义走，必须归零，
 		# 否则会叠加到新形象上（player.tscn 旧 hack 的 -15 就属于这一类）。
 		sprite.offset = Vector2.ZERO
-		sprite_base_position = def.visual_offset
-		sprite_base_rotation = deg_to_rad(def.visual_rotation_deg)
-		sprite.position = sprite_base_position
-		sprite.rotation = sprite_base_rotation
+		sprite.position = def.visual_offset
+		sprite.rotation = deg_to_rad(def.visual_rotation_deg)
+		if _visual != null:
+			_visual.capture_base_transform()
 		flip_to_facing = def.flip_to_facing
 
 	_anim_override = -1
@@ -279,8 +294,8 @@ func reset_to_home() -> void:
 	_anim_current = -1 # 让下一帧重新播 idle
 	if sprite != null:
 		sprite.flip_h = false
-	if aura_material != null:
-		aura_material.set_shader_parameter(&"aura_width", 0.0)
+	if _visual != null:
+		_visual.reset() # 清掉辉光与悬停上浮（TurnController 下一帧会重新裁决辉光）
 	_hide_aim_visuals()
 	# 有定义时，基础属性从定义重新取；没有定义时保留上面的 home_atk 兜底。
 	if character_def != null:
@@ -456,18 +471,76 @@ func _play_anim(anim_name: StringName) -> void:
 ## 角色/召唤物的区别**不在这里**——召唤物也能被发射（2026-10-12 决定），
 ## 所以这里不为它开特例。设计原则：少给棋子类加约束，平衡用数值/技能/机制去调。
 func hit_test(pos: Vector2) -> bool:
-	return not locked and global_position.distance_to(pos) <= pick_radius
+	if locked:
+		return false
+	if global_position.distance_to(pos) <= pick_radius:
+		return true
+	if _hit_sprite_rect(pos):
+		return true
+	if _hit_base_ellipse(pos):
+		return true
+	return false
 
-## 切换选中态。高亮开关就是切 aura_width：0 = 无描边。
+
+## 角色贴图的整帧矩形（中心点 = sprite.position，大小 = 当前帧贴图像素 × 节点 scale）。
+## 用节点的全局变换换算，视觉缩放/倾斜都算进去；透明边也算命中（点到贴图范围即可）。
+func _hit_sprite_rect(pos: Vector2) -> bool:
+	if sprite == null:
+		return false
+	var tex_size := _frame_texture_size(sprite)
+	if tex_size == Vector2.ZERO:
+		return false
+	var local := sprite.get_global_transform().affine_inverse() * pos
+	var half := tex_size * 0.5
+	return local.x >= -half.x and local.x <= half.x and local.y >= -half.y and local.y <= half.y
+
+
+## 底座：外接矩形会点到角上的空白，改判椭圆（底座的贴图是椭圆盘）。
+func _hit_base_ellipse(pos: Vector2) -> bool:
+	if base_sprite == null:
+		return false
+	var size := Vector2.ZERO
+	if base_sprite is AnimatedSprite2D:
+		size = _frame_texture_size(base_sprite as AnimatedSprite2D)
+	elif base_sprite is Sprite2D:
+		var tex := (base_sprite as Sprite2D).texture
+		size = tex.get_size() if tex != null else Vector2.ZERO
+	if size.x <= 0.0 or size.y <= 0.0:
+		return false
+	var local := base_sprite.get_global_transform().affine_inverse() * pos
+	var r := size * 0.5
+	return (local.x * local.x) / (r.x * r.x) + (local.y * local.y) / (r.y * r.y) <= 1.0
+
+
+## 当前动画帧的贴图尺寸（像素）。AnimatedSprite2D 没有 get_rect()，只能从帧取。
+func _frame_texture_size(anim_sprite: AnimatedSprite2D) -> Vector2:
+	if anim_sprite.sprite_frames == null or not anim_sprite.sprite_frames.has_animation(anim_sprite.animation):
+		return Vector2.ZERO
+	var tex := anim_sprite.sprite_frames.get_frame_texture(anim_sprite.animation, anim_sprite.frame)
+	return tex.get_size() if tex != null else Vector2.ZERO
+
+## 切换选中态。辉光颜色/宽度由 TurnController 统一裁决（PieceVisual.set_glow）；
+## 这里只切 selected 本身、收起瞄准与数值图标。
 func set_selected(on: bool) -> void:
 	if selected == on:
 		return
 	selected = on
 	if not on:
 		end_aim() # 顺带清掉圈/弩机/瞄准线，否则取消选中后线上还留着上一笔
-	if aura_material != null:
-		aura_material.set_shader_parameter(&"aura_width", aura_width_selected if on else 0.0)
 	_update_stat_display()
+
+## 语义辉光状态（由 TurnController 裁决；值见 PieceVisual.Glow）。
+func set_glow(glow: int) -> void:
+	if _visual != null:
+		_visual.set_glow(glow)
+
+func get_glow() -> int:
+	return _visual.get_glow() if _visual != null else PieceVisual.Glow.NONE
+
+## 鼠标悬停（由 TurnController 裁决）：只是贴图上浮，不碰物理。
+func set_hovered(on: bool) -> void:
+	if _visual != null:
+		_visual.set_hovered(on)
 
 ## 进入矢量调整（第一次点选棋子）。力度从 0 开始，方向沿用上一次。
 func begin_aim() -> void:
@@ -829,14 +902,9 @@ func _update_sprite_tilt(delta: float) -> void:
 	else:
 		tilt = 0.0
 
-	sprite.rotation = sprite_base_rotation - rotation + tilt
-	# 位置偏移也要抵消父节点旋转，否则贴图会绕着球心画一个 4px 的圈
-	sprite.position = sprite_base_position.rotated(-rotation)
-
-	# 底座不跟刚体自转（也不做不倒翁 tilt）：只抵消旋转，保持世界朝向恒定。
-	if base_sprite != null:
-		base_sprite.rotation = base_origin_rotation - rotation
-		base_sprite.position = base_origin_position.rotated(-rotation)
+	# 贴图/底座的变换合成（基座 + 抵消自转 + tilt + hover 上浮）与 y 层级统一交给表现组件。
+	if _visual != null:
+		_visual.tick(delta, tilt)
 
 func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	# 恒定减速（滚动阻力）：与速度无关，减到 0 就精确停住，不像阻尼那样留一条长尾

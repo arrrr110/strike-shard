@@ -111,6 +111,15 @@
    - **2026-12-16 数值图标已落地**：`base/{atk,hp}` 图标 + `value` Label（Belwe Gotisch 数字，
      共享 LabelSettings）；`player.gd` 每帧同步 `atk` / `hp` 并在选中时隐藏；
      `hp_overlay` 头顶调试数字默认关（`draw_piece_stats`）。P13 的"条件显示"其余部分与血条未做。
+   - **2026-12-18 表现层第一批已落地**：新建 `scripts/piece_visual.gd`（唯一视觉写入者）：
+     贴图变换合成（基座+tilt+hover）、辉光三态（绿=可选择 / 黄=选中 / 红=选中我方期间敌方全体）、
+     y 层级（`z_index = round(y×4)`）；`TurnController.update_visual_state()` 统一裁决（缓存棋子列表）；
+     `hit_test` 扩到贴图整帧矩形 + 底座椭圆（角色形象+底盘都能 hover/点击；敌方仍不可点选）；
+     `presentation_probe.gd` 进默认回归。
+   - **对账**：`PieceVisual` 不是新中间产物——是 2026-12-15 P1 已定的薄表现组件，这次由
+     "辉光+悬停"逼出来；`player.gd` 原有的 sprite/base transform 写入与 aura 开关全部收进它，
+     没有留第二个写入者。`TurnController._piece_nodes` 缓存是性能红线逼出来的（不每帧分配）。
+     残留：受击闪白/飘字、ZOC 两拍、0 血蒙版、伤害分档仍未实现。
    - **残留**：特性执行、构筑页面、敌方编成策略、表情切换系统（替代五个动画名）、角色预加载仍待后续。
 
 7. **M0-1 战斗规则路由（2026-12-14 已落地）**

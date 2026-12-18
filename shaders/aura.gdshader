@@ -55,14 +55,22 @@ void fragment() {
 
 	col.rgb *= col.a; // 预乘 alpha，配合 blend_premul_alpha
 
-	COLOR = col;
-	// 描边像素自身的 alpha 是 0，而 blend_premul_alpha 下 alpha = 0 退化成加法混合，
-	// 所以轮廓外侧也能把颜色加上去。
-	//
 	// **乘上 (1 - step(0.5, col.a)) 是关键**：`maxa - mina` 在轮廓**内侧**同样非零
 	//（离边缘 q 个 texel 的像素，只要 q < aura_width 就算"边缘"），不加这个遮罩的话
 	// 一半的描边会盖在画面上洗一层颜色 —— 老的低细节贴图看不出来，换成细节丰富的
-	// 角色贴图就会明显遮挡原画。
-	// 现在只在**中心像素本身接近透明**的地方上色，也就是只画轮廓外侧。
-	COLOR.rgb += aura_color.rgb * (maxa - mina) * (1.0 - step(0.5, col.a));
+	// 角色贴图就会明显遮挡原画。现在只在**中心像素本身接近透明**的地方上色（只画轮廓外侧）。
+	float outer = 1.0 - step(0.5, col.a);
+	// 覆盖率 = 5 点采样的 alpha 极差，夹到 0..1 直接当描边的 alpha。
+	float edge = clamp(maxa - mina, 0.0, 1.0);
+
+	// 轮廓外侧用**普通 alpha 混合**（语义色 + 覆盖率当 alpha），**不能**再用
+	// 「自身 alpha=0 + 加法混合」：加法是把颜色加到底图上，底图偏亮时绿会被冲成白、
+	// 红会被冲成粉、黄会被冲成淡黄（2026-12-18 实测踩坑）。blend_premul_alpha 下
+	// 输出 `aura_color * edge` + alpha `edge` 就是标准 over 混合：
+	//   dst' = dst * (1 - edge) + aura_color * edge
+	// 轮廓内部（outer = 0）保持原贴图颜色不变。
+	vec4 out_col = col;
+	out_col.rgb = mix(col.rgb, aura_color.rgb * edge, outer);
+	out_col.a = mix(col.a, edge, outer);
+	COLOR = out_col;
 }

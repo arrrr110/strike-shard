@@ -56,6 +56,12 @@ var selected_piece: Node2D = null
 ## 当前瞄准子态。真相在这里；棋子的 aiming/aim_angle_live/aim_charge_live 是它的镜像。
 var aim_state: int = AimState.NONE
 
+## 鼠标当前悬停的棋子（只可能是"可选择-绿"集合里的；null = 没悬停）。由 _update_hover 维护。
+var _hovered_piece: Node2D = null
+## 棋子节点缓存：每帧辉光/悬停裁决都要遍历，不能每帧 get_nodes_in_group 新建数组（性能红线）。
+## 当前六枚固定；召唤物落地后改由 register/unregister 同步。
+var _piece_nodes: Array[Node2D] = []
+
 ## 阶段机（见 scripts/game_flow.gd）。**延迟到第一次用到时才去找** ——
 ## TurnController 在 main.tscn 里排在 GameFlow 之前，_ready 那会儿 GameFlow 还没进组。
 ## 找不到就当作永远允许操作，这样不建 GameFlow 的 headless 探针照样能把棋子逻辑单独跑起来。
@@ -64,6 +70,71 @@ var _game_flow: Node = null
 
 func _ready() -> void:
 	add_to_group(&"turn_controller")
+	_refresh_piece_cache()
+
+
+## 每帧用真实鼠标位置刷新辉光与悬停（唯一裁决处；_input 只负责把点击翻成裁决请求）。
+func _process(_delta: float) -> void:
+	update_visual_state(get_global_mouse_position())
+
+
+## 按当前选择/瞄准状态统一刷新所有棋子的辉光与悬停。
+## headless 探针没有真鼠标：停掉 _process 后直接喂坐标调它即可复现。
+func update_visual_state(mouse: Vector2) -> void:
+	_apply_glow_states()
+	_update_hover(mouse)
+
+
+## 辉光三态（互斥）：
+##   SELECTED   选中（黄）
+##   TARGET     选中我方角色期间，对方所有棋子（红）；退出选中即取消
+##   SELECTABLE 我方回合、空闲态、未锁定、未被选中的我方棋子（绿）
+## 其余情况 NONE。敌方棋子永远不是 SELECTABLE（点选过滤在 _pick；这里只管显示）。
+func _apply_glow_states() -> void:
+	var who := _active_owner()
+	var selecting: bool = selected_piece != null and is_instance_valid(selected_piece)
+	var can_pick: bool = aim_state == AimState.NONE and not selecting and _can_operate()
+	var selected_owner: int = int(selected_piece.get("owner_id")) if selecting else -1
+	for piece in _piece_nodes:
+		if piece == null or not is_instance_valid(piece):
+			continue
+		if not piece.has_method(&"set_glow"):
+			continue
+		var glow: int = PieceVisual.Glow.NONE
+		if selecting and piece == selected_piece:
+			glow = PieceVisual.Glow.SELECTED
+		elif selecting and int(piece.get("owner_id")) != selected_owner:
+			glow = PieceVisual.Glow.TARGET
+		elif can_pick and int(piece.get("owner_id")) == who and not bool(piece.get("locked")):
+			glow = PieceVisual.Glow.SELECTABLE
+		piece.call(&"set_glow", glow)
+
+
+## 悬停只给"此刻真的能被 _pick 点中"的棋子（= 绿色那批）：点选过滤照旧在 _pick。
+## 选中/瞄准期间不再悬停（_hovered_piece 会被清掉，贴图回落）。
+func _update_hover(mouse: Vector2) -> void:
+	var hovered: Node2D = null
+	if aim_state == AimState.NONE and selected_piece == null and _can_operate():
+		hovered = _pick(mouse)
+	if hovered == _hovered_piece:
+		return
+	_set_hovered_piece(hovered)
+
+
+func _set_hovered_piece(piece: Node2D) -> void:
+	if _hovered_piece != null and is_instance_valid(_hovered_piece) and _hovered_piece.has_method(&"set_hovered"):
+		_hovered_piece.call(&"set_hovered", false)
+	_hovered_piece = piece
+	if _hovered_piece != null and _hovered_piece.has_method(&"set_hovered"):
+		_hovered_piece.call(&"set_hovered", true)
+
+
+func _refresh_piece_cache() -> void:
+	_piece_nodes.clear()
+	for node in get_tree().get_nodes_in_group(PIECES_GROUP):
+		var p := node as Node2D
+		if p != null and is_instance_valid(p):
+			_piece_nodes.append(p)
 
 
 ## _input 只是薄适配层：把引擎事件翻成"带坐标的裁决请求"，
@@ -227,6 +298,7 @@ func select(piece: Node2D) -> void:
 	if piece == selected_piece:
 		return
 	clear_selection()
+	_set_hovered_piece(null) # 选中后不再悬停（贴图回落）
 	selected_piece = piece
 	selected_piece.set_selected(true)
 
@@ -244,12 +316,13 @@ func clear_selection() -> void:
 ## **归属过滤在这里**：只挑"此刻轮到的那一方"的棋子。棋子自己不知道轮到谁，
 ## 也不该知道（见 player.gd 的 is_selectable）。
 func _pick(mouse: Vector2) -> Node2D:
+	if _piece_nodes.is_empty():
+		_refresh_piece_cache() # 兜底：_ready 时没扫到棋子（理论上不会发生）
 	var best: Node2D = null
 	var best_distance := INF
 	var who := _active_owner()
-	for node in get_tree().get_nodes_in_group(PIECES_GROUP):
-		var piece := node as Node2D
-		if piece == null or not piece.hit_test(mouse):
+	for piece in _piece_nodes:
+		if piece == null or not is_instance_valid(piece) or not piece.hit_test(mouse):
 			continue
 		if piece.owner_id != who:
 			continue # 不是轮到的那一方的棋子

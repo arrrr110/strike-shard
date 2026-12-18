@@ -98,11 +98,9 @@ slot_index = 1
 
 [node name="Mob2" parent="StaticBody2D" unique_id=536380879 instance=ExtResource("2_r4dii")]
 position = Vector2(343, 171)
-slot_index = 0
 
 [node name="Player3" parent="StaticBody2D" unique_id=1811015880 instance=ExtResource("3_mqxhw")]
 position = Vector2(340, 311)
-slot_index = 0
 
 [node name="Player2" parent="StaticBody2D" unique_id=1960507198 instance=ExtResource("3_mqxhw")]
 position = Vector2(400, 350)
@@ -117,7 +115,7 @@ position = Vector2(461, 168)
 slot_index = 2
 
 [node name="Player1" parent="StaticBody2D" unique_id=1645509998 instance=ExtResource("3_mqxhw")]
-position = Vector2(465, 309)
+position = Vector2(466, 307)
 slot_index = 2
 
 [node name="top" type="CollisionShape2D" parent="StaticBody2D" unique_id=989764099]

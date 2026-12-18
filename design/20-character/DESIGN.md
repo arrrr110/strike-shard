@@ -1,14 +1,17 @@
 # 角色机制 技术方案
 
-> 模块：`20-character` ｜ 状态：编写中 ｜ 创建/最近修订：2026-12-16
+> 模块：`20-character` ｜ 状态：编写中 ｜ 创建/最近修订：2026-12-18
 > 需求见 [PRD.md](PRD.md) ｜ 本阶段计划见 [PLAN.md](PLAN.md)
 > 技能接入见 [35-skill/DESIGN](../35-skill/DESIGN.md)
 >
-> **代码状态（2026-12-16）**：M1a 已落地 `CharacterDef` / `CharacterPool` / `RosterDef` /
+> **代码状态（2026-12-18）**：M1a 已落地 `CharacterDef` / `CharacterPool` / `RosterDef` /
 > `BattleSetup`、`slot_index` 装载与 `character_probe`；**M1c 形象装载已落地（2026-12-16）**：
 > 6 个角色各带 `sprite_frames` + `visual_*`，`RosterDef` 升级为卡组构筑（`BuildSlot` =
 > 角色 id + 卡组 null），`BattleSetup` 初始化时把定义与构筑格贴到 6 枚棋子并渲染各自形象。
-> **未实现**：5.2 的完整程序化动效（walk bob/受击闪白等）、特性执行、构筑页面、表情切换系统。
+> **2026-12-18 表现层第一批已落地**：`scripts/piece_visual.gd`（唯一视觉写入者：贴图变换 / 辉光 / 悬停 / y 层级）、
+> `TurnController.update_visual_state()` 统一裁决辉光三态与悬停、`hit_test` 扩到贴图矩形 + 底座椭圆、
+> `presentation_probe.gd` 进默认回归。
+> **未实现**：5.2 的其余程序化动效（walk bob / 受击闪白 / 飘字 / ZOC 两拍 / 0 血蒙版）、特性执行、构筑页面、表情切换系统。
 > 数据契约以实际脚本为准，本文保留设计论证。
 
 ## 0. 结论先说
@@ -510,8 +513,8 @@ extends Resource
 | # | 事项 | 结论 |
 | --- | --- | --- |
 | P1 | 架构 | **薄表现组件 + 棋子语义方法 + `CharacterDef` 数据**；不做每效果一个组件的契约/事件总线，也不把表现平铺进 `player.gd` / `game_flow.gd` |
-| P2 | 角色辉光 | 可选择=绿、选中=黄、合法目标=红；优先级 红 > 黄 > 绿；悬停只上浮不变大 |
-| P3 | 合法目标 | **当前瞄准的预测攻击路径上首个会碰到的棋子**（本方/敌方均可，后续棋子不标记）；不是卡牌选目标态 |
+| P2 | 角色辉光 | 可选择=绿、选中=黄、~~合法目标=红~~ **2026-12-18 修订**：选中我方角色期间**敌方全体=红**，退出选中取消；悬停只上浮不变大 |
+| P3 | 合法目标 | ~~当前瞄准的预测攻击路径上首个会碰到的棋子（本方/敌方均可，后续棋子不标记）；不是卡牌选目标态~~ **2026-12-18 作废**（保留作演变记录）；红标改按 §11.3 新口径 |
 | P4 | 受击反馈 | 被扣血棋子冒伤害数字 + 闪红白光一次；旋转沿用现有不倒翁倾斜 |
 | P5 | 0 血伤害数字 | 与普通情况**样式一致**（0 血专属特效后续单独设计） |
 | P6 | ZOC 检查拍 | 围殴参与方按 ZOC 结算顺序依次小跳 + 「哆来咪」逐音递进（A 哆、B 来、C 咪） |
@@ -537,10 +540,12 @@ extends Resource
 - 卡组与角色的绑定形状（等 30-card 定稿）。
 - **贴图骨骼系统（设计储备，未实现）**：先**充分调研《缺氧（Oxygen Not Included）》的贴图骨骼系统**，再评估是否引入本项目。当前形象方案不变（静态图 + 攻击序列帧 + 程序化动效，见 5.1 / C6）；触发评估的时机是角色需要大尺寸动态表现（构筑页动态立绘、归属方头像攻击演出、特写）或需要持续程序化姿态时。
 
-## 11. 角色表现层（2026-12-15 讨论定稿，**未实现**）
+## 11. 角色表现层（2026-12-15 讨论定稿；**2026-12-18 部分实现**）
 
-> 需求见 [PRD.md](PRD.md) 的「已确认（2026-12-15 角色表现需求）」。
+> 需求见 [PRD.md](PRD.md) 的「已确认（2026-12-15 角色表现需求）」与「已确认（2026-12-18 …）」。
 > 本节只定**架构形状与接缝**；手感/素材参数归用户在编辑器里定。
+> **2026-12-18 落地**：11.1 的 `PieceVisual` 已建（目前覆盖贴图变换合成 / 辉光 / 悬停 / y 层级）；
+> 11.2 的 `set_hovered` / 辉光状态已落地；11.3 按 2026-12-18 新口径重写；11.4–11.5 仍未实现。
 
 ### 11.1 结论：薄表现组件 + 语义事件方法 + 数据字段
 
@@ -576,8 +581,10 @@ extends Resource
 
 | 事件 | 调用方 | 说明 |
 | --- | --- | --- |
-| `set_hovered(on)` | `TurnController` | 鼠标悬停本方**此刻可选**棋子：上浮一点、不变大 |
-| 辉光状态 | `TurnController` | 可选择=绿 / 选中=黄 / 合法目标=红；优先级 红 > 黄 > 绿；全盘至多一个红标 |
+| `set_hovered(on)` | `TurnController` | 鼠标悬停本方**此刻可选**棋子：整体贴图上浮少许（有过渡）、不变大、不碰物理 |
+| `set_glow(glow)` | `TurnController` | 可选择=绿 / 选中=黄 / **选中我方角色期间敌方全体=红**（2026-12-18 修订；退出选中即取消） |
+| `hit_test(pos)` | `TurnController._pick` | 角色贴图整帧矩形 + 底座椭圆（+ `pick_radius` 圆）；归属过滤仍在 `_pick` → 敌方不可点选 |
+| y 层级 | `PieceVisual.tick` | `z_index = round(global_position.y × 4)`：y 越大越靠下 → 越靠前（第四象限） |
 | `play_attack(target)` | `game_flow.gd` | 碰撞行动方、ZOC 合击方：攻击动画 + 刀光（朝目标） |
 | `play_be_hit(landed)` | `game_flow.gd` | 结算后带上**实际落地伤害**：受击动画 + 闪白 + 伤害数字 + 档位音效 |
 | `play_zoc_windup(index, total)` | `game_flow.gd` | ZOC 检查拍：按结算顺序依次小跳 + 哆来咪（index 0/1/2） |
@@ -590,18 +597,35 @@ extends Resource
 - **悬停与辉光状态由 `TurnController` 统一裁决**（沿用「选择裁决只有一处」的原则），
   不让每枚棋子自己在 `_input` 里抢。
 
-### 11.3 「合法目标-红」= 瞄准预测路径的首个命中
+### 11.3 辉光三态、悬停与点击范围（2026-12-18 修订）
 
-- 定义：**当前瞄准的预测攻击路径上首个会碰到的棋子**（本方/敌方均可），后续棋子不标记。
-  它是对玩家「杆法」的提示，不是卡牌选目标态。
-- 查询放在 `player.gd` 的 `_predict_path()` 旁边：沿同一组折线点逐段求首次交叠
-  （段到目标圆心距离 ≤ `body_radius + target.body_radius`，排除自己）。
-  复用同一组物理参数（`decel` / `wall_bounce` / `body_radius`），调物理提示也跟着变；
-  预测路径的反弹段一并参与查询（与瞄准线同一条路径）。
-- `TurnController` 在瞄准期间（ADJUST / READY / ANGLE）每帧刷新，只保留一个红标；
-  结束瞄准、发射、取消选中、重置时清掉。
-- 「可选择-绿」以**此刻真的能被 `_pick` 点中**为准：操作许可 + 空闲态（`aim_state == NONE`）
-  + 未锁定 + 当前行动方。选中/瞄准期间其他本方棋子不再亮绿。
+> 原 11.3「合法目标-红 = 瞄准预测路径的首个命中」**作废**，保留作演变记录：
+> 曾决定红标只给路径首碰的那枚，作为「杆法」提示。2026-12-18 用户改口径：
+> 选中我方角色期间**敌方全体**亮红，退出选中即取消。
+
+- **辉光颜色**：默认取 [B站AI生成炉石传说分析](../B站AI生成炉石传说分析.md) 的语义三色——
+  可攻击绿 `#50ff76` / 选中黄 `#ffe46c` / 合法目标红 `#ff5038`（`player.gd` 的 `glow_color_*` 导出默认值）。
+  `aura.gdshader` 的轮廓外侧改成**普通 alpha 混合**（语义色 + 覆盖率当 alpha）：
+  之前「alpha=0 + 加法混合」会把颜色加到浅色棋盘底上——绿冲成白、红冲成粉、黄冲成淡黄（2026-12-18 实测）。
+- **辉光三态**（互斥；`TurnController._apply_glow_states()` 每帧裁决）：
+  - `SELECTABLE` 绿：我方回合、`can_operate_pieces()`、`aim_state == NONE`、未选中、未锁定、当前行动方。
+    「可选择」仍以**此刻真的能被 `_pick` 点中**为准。
+  - `SELECTED` 黄：当前 `selected_piece`。
+  - `TARGET` 红：存在选中，且棋子 `owner_id` ≠ 被选中棋子的 `owner_id`（= 我方选中时的敌方全体）。
+  - 其余 `NONE`。敌方棋子永远不会是绿/黄（`_pick` 归属过滤 → 敌方不可被点击选中）。
+- **悬停**（`TurnController._update_hover(mouse)`）：只在 `aim_state == NONE`、`selected_piece == null`、
+  可操作时，对 `_pick(mouse)` 命中的那枚（= 绿色集合）调 `set_hovered(true)`（每帧结果与
+  `update_visual_state(mouse)` 一致）。`PieceVisual` 指数逼近 `hover_lift_px`（默认 5px，
+  `hover_stiffness` 16），只改 `AnimatedSprite2D.position`，**不碰刚体/碰撞体**；
+  鼠标移开、选中、瞄准、锁定后复原。
+- **点击 / 悬停范围**（`player.gd.hit_test`）：角色贴图当前帧的整帧矩形（用节点全局变换换算，
+  含 scale/tilt）+ 底座椭圆（帧尺寸的一半）+ 旧 `pick_radius` 圆兜底。
+  角色形象与底盘都能触发 hover 和点击选中。
+- **显示层级**（`PieceVisual.tick`）：`z_index = round(global_position.y × 4)` → y 越大（越靠下）
+  z 越大（画在越前面）；整棵子树随根节点 z 一起排（子节点 `z_as_relative` 默认 true）。
+  `hp_overlay` 的 z 抬到 2000，仍画在棋子之上（ZOC 圈、覆盖数、调试数字）。
+- headless 探针：停掉 `TurnController._process` 后直接调 `update_visual_state(mouse)` 喂坐标；
+  见 `tools/probe/presentation_probe.gd`。
 
 ### 11.4 ZOC 两拍与「哆来咪」
 
@@ -630,3 +654,5 @@ extends Resource
 | 2026-12-15 | 新增第 11 节「角色表现层」与 P1–P9 决策：薄表现组件 + 语义方法 + 数据字段；辉光三态与「合法目标=路径首碰」；受击/闪白/飘字；ZOC 检查拍哆来咪与合击拍向心；伤害三档；0 血黑色半透明。待定新增设计储备：充分调研《缺氧》贴图骨骼系统后再评估引入 | 用户提出角色样式/事件效果/状态三组需求并拍板架构与三条待定项 |
 | 2026-12-16 | **M1c 形象装载 + 卡组构筑测试数据落地**：6 个角色（id = 立绘文件名）接入 SpriteFrames + `visual_*`；`CharacterPool` 即 id → `CharacterDef` 映射表；`RosterDef` 改为卡组构筑（`BuildSlot` = `character_id` + `deck`，deck 当前 null）；`BattleSetup` 初始化装载并把 `build_slot` 挂到棋子；`apply_character_def` 归零场景旧 `sprite.offset`。同步 §3.2 / §3.3 / §4.1 / §4.2 / §4.3 / §5.3 | 用户要求：对局初始化时加载卡组构筑，6 个敌我节点渲染角色形象 |
 | 2026-12-16（二） | **底座数值图标 + 数字落地（P13 部分）**：`player.tscn` / `mob.tscn` 的 `base` 下加 `hp`（血滴）/ `atk`（剑金币）`Sprite2D`，其子节点 `value` 是 `Label`（`LabelSettings` 共享资源 `data/assets/icons/stat_number_label_settings.tres`：BelweGotisch-VGRB.ttf，font_size 150、白字 + 深棕描边）；`player.gd` 每帧 `_update_stat_display()` 同步 `atk` / `max(hp,0)` 并在 `selected` 时隐藏；`hp_overlay` 新增 `draw_piece_stats`（默认 false，关掉头顶调试数字） | 用户挂好图标节点后要求处理文本节点与字体；数字用 Belwe Gotisch 数字部分（炉石风），仅未选中时显示 |
+| 2026-12-18 | **角色表现层第一批落地**：`scripts/piece_visual.gd` 成为贴图变换 / 辉光 / 悬停 / y 层级的唯一写入者；`TurnController.update_visual_state()` 统一裁决辉光三态与悬停（缓存棋子列表，不每帧分配）；`hit_test` 扩到贴图整帧矩形 + 底座椭圆；`z_index = round(y × 4)` 按 y 排序；`mob.tscn` 补 aura 材质（敌我同款）；§11.3 按新口径重写（原「合法目标=路径首碰」作废）；`presentation_probe.gd` 进默认回归 | 用户提出辉光 / cover / 点击范围 / 显示优先级四项要求；红=选中我方期间敌方全体 |
+| 2026-12-18（二） | **辉光颜色修正**：`aura.gdshader` 轮廓外侧从「alpha=0 + 加法」改为普通 alpha 混合（修浅色底上绿冲白 / 红冲粉 / 黄冲淡黄）；语义色默认取 `#50ff76` / `#ffe46c` / `#ff5038`（来源 `design/B站AI生成炉石传说分析.md`）；`presentation_probe` 补 uniform 颜色断言 | 用户实测辉光颜色被背景冲淡，要求按分析文档的语义色号统一 |
