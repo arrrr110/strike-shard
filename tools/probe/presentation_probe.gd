@@ -71,6 +71,12 @@ func _advance() -> bool:
 			if _now - _step_at < 0.8:
 				return false
 			_check_hover_down()
+			_begin_hover_rotated()
+			_enter(3)
+		3:
+			if _now - _step_at < 0.6:
+				return false
+			_check_hover_rotated()
 			_report()
 			return true
 	return false
@@ -226,6 +232,30 @@ func _check_hover_down() -> void:
 	if av != null and sprite != null:
 		var base_pos: Vector2 = av.get("_sprite_base_position")
 		_check(absf(sprite.position.y - base_pos.y) < 0.05, "贴图节点 y 回到原位")
+
+
+## 碰撞后刚体带着残余自转（_piece.rotation != 0）—— 悬停上浮必须是**世界向上**，
+## 不能被刚体自转带歪（2026-12-18 回归：上浮曾被带成右下移动）。
+func _begin_hover_rotated() -> void:
+	_actor.rotation = 1.1
+	_turn.call("update_visual_state", _hover_point)
+
+
+func _check_hover_rotated() -> void:
+	print("\n-- 刚体带自转时悬停仍向上浮（不跟自转方向歪）--")
+	var av := _actor.get_node_or_null("PieceVisual")
+	var sprite := _actor.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	var lift: float = float(av.get("hover_lift")) if av != null else 0.0
+	_check(lift > 2.0, "自转 %.2f rad 时悬停上浮已升起（%.2f px）" % [_actor.rotation, lift])
+	_check(_actor.global_position.is_equal_approx(_actor_pos), "自转 + 上浮都不碰物理")
+	if av != null and sprite != null:
+		var base_pos: Vector2 = av.get("_sprite_base_position")
+		# 世界坐标里：相对「棋子 + 贴图基座」只应向上移，x 不该偏
+		var world_delta: Vector2 = sprite.global_position - (_actor.global_position + base_pos)
+		_check(absf(world_delta.x) < 0.05, "上浮不向侧面偏（dx = %.3f px）" % world_delta.x)
+		_check(world_delta.y < -1.0, "上浮方向是世界向上（dy = %.2f px）" % world_delta.y)
+	_actor.rotation = 0.0
+	_turn.call("update_visual_state", FAR)
 
 
 func _report() -> void:

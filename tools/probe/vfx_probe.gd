@@ -54,12 +54,16 @@ func _run() -> void:
 	_check(_vfx.z_index >= 1600, "Vfx 在棋子之上（z_index = %d）" % int(_vfx.z_index))
 	_check(int(_vfx.call("live_count")) == 0, "开局没有在播的特效")
 
-	print("\n-- 刀光：默认 Ultimate、落点在受击者、朝攻击方向 --")
+	print("\n-- 刀光：默认款式（读导出 slash_style）、落点在受击者、朝攻击方向 --")
+	# 默认款式是编辑器可调导出项（用户会改）—— 期望帧数从节点当前导出值现算，不写死。
+	var default_style: int = int(_vfx.get("slash_style"))
+	var slash_frames: int = int(Vfx.SLASH_STYLES[default_style]["frames"])
 	_clear()
 	var from := Vector2(200, 300)
 	var to := Vector2(300, 200)
 	var slash: Sprite2D = _vfx.call("play_slash", from, to)
-	_check(slash != null and slash.hframes == 20, "默认刀光 = Ultimate（20 帧）")
+	_check(slash != null and slash.hframes == slash_frames,
+			"默认刀光 = 导出款式 %d（%d 帧）" % [default_style, slash_frames])
 	_check(slash != null and slash.position.distance_to(to) < 0.01, "刀光落在受击者处（to）")
 	_check(slash != null
 			and absf(angle_difference(slash.rotation, (to - from).angle())) < 0.001,
@@ -105,7 +109,7 @@ func _run() -> void:
 	_check(int(_vfx.call("live_count")) == 1, "普通命中只放 1 条特效（实际 %d）"
 			% int(_vfx.call("live_count")))
 	var only := _first_child_sprite()
-	_check(only != null and only.hframes == 20, "这一条是刀光（20 帧）")
+	_check(only != null and only.hframes == slash_frames, "这一条是刀光（%d 帧）" % slash_frames)
 	_check(only != null and only.position.distance_to(target.visual_center()) < 0.01,
 			"刀光落在目标角色贴图中心")
 
@@ -119,7 +123,7 @@ func _run() -> void:
 	_check(int(_vfx.call("live_count")) == 2, "刀光 + 爆炸共 2 条（实际 %d）"
 			% int(_vfx.call("live_count")))
 	_check(_count_hframes(9) == 1, "其中有 1 条 9 帧爆炸")
-	_check(_count_hframes(20) == 1, "其中有 1 条 20 帧刀光")
+	_check(_count_hframes(slash_frames) == 1, "其中有 1 条 %d 帧刀光" % slash_frames)
 
 	print("\n-- 0 血再挨打（进待结算池）也爆炸 --")
 	_clear()
@@ -146,7 +150,7 @@ func _run() -> void:
 	_flow.call("_strike_zoc")
 	_check(int(_vfx.call("live_count")) == 3, "3 个 coverer → 3 道刀光（实际 %d）"
 			% int(_vfx.call("live_count")))
-	_check(_count_hframes(20) == 3, "3 道都是刀光")
+	_check(_count_hframes(slash_frames) == 3, "3 道都是刀光")
 	_check(_count_hframes(9) == 0, "没打到 0 血 → 不爆炸")
 	var all_at_target := true
 	for n in _vfx.get_children():

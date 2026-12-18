@@ -618,6 +618,9 @@ extends Resource
   `update_visual_state(mouse)` 一致）。`PieceVisual` 指数逼近 `hover_lift_px`（默认 5px，
   `hover_stiffness` 16），只改 `AnimatedSprite2D.position`，**不碰刚体/碰撞体**；
   鼠标移开、选中、瞄准、锁定后复原。
+  ⚠️ **上浮方向是世界向上**：偏移要先加到贴图基座位置上、再整体 `rotated(-body_rot)` 抵消刚体自转。
+  若加在抵消之后，上浮会留在刚体局部坐标里 —— 碰撞后刚体带残余自转时「上浮」会被带歪
+  （2026-12-18 用户实测：一轮碰撞后悬停变成右下移动）。
 - **点击 / 悬停范围**（`player.gd.hit_test`）：角色贴图当前帧的整帧矩形（用节点全局变换换算，
   含 scale/tilt）+ 底座椭圆（帧尺寸的一半）+ 旧 `pick_radius` 圆兜底。
   角色形象与底盘都能触发 hover 和点击选中。

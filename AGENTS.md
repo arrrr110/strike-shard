@@ -49,6 +49,7 @@ Godot 项目 = 文本文件 + 图形化编辑器：
 | `design/20-character/`、`30-card/`、`35-skill/`、`40-physics/`、`50-presentation/` | 其余模块（`35-skill` = 技能系统，**未实现**） |
 | `design/00-overview/glossary.md` | 术语表（"结算 / 表现 / 事件"有严格定义，别混用） |
 | `design/TODO.md` | **熵账本**，规则见下 |
+| `design/游戏工程架构设计.md` | 跨模块工程架构约定：分层 / 依赖方向 / 注册机制 / 属性监听器（**设计储备，未实现**） |
 | `data/README.md` | **素材归口登记**：`data/` 目录分类、来源/许可（纪律见「关键约束 4」） |
 
 ## 怎么验证

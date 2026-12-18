@@ -77,7 +77,10 @@ func tick(delta: float, tilt_rad: float) -> void:
 			hover_lift = 0.0 # 归零，免得留一丝尾巴
 		_sprite.rotation = _sprite_base_rotation - body_rot + tilt_rad
 		# 位置偏移要抵消父节点旋转，否则贴图会绕着球心画圈；上浮是纯视觉，不碰物理。
-		_sprite.position = _sprite_base_position.rotated(-body_rot) + Vector2(0.0, -hover_lift)
+		# ⚠️ 上浮**必须先加在基座位置上、再一起 rotated(-body_rot)**。若加在抵消之后，
+		# 它会留在刚体局部坐标里 —— 碰撞后刚体带着残余自转时，「向上浮」被带歪成斜向
+		#（2026-12-18 用户实测：经过一轮碰撞后悬停不再上浮、变成右下移动）。
+		_sprite.position = (_sprite_base_position + Vector2(0.0, -hover_lift)).rotated(-body_rot)
 	if _base != null:
 		# 底座不跟刚体自转（也不做不倒翁 tilt）：只抵消旋转，保持世界朝向恒定。
 		_base.rotation = _base_origin_rotation - body_rot
