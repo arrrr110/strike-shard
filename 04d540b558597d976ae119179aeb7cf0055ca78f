@@ -1,0 +1,199 @@
+data/assets/ui/decor_small_6.png.import
+  b7df842ae042c43f 1-40
+sences/main.tscn
+  b7df842ae042c43f 59-62,65-70,85,89,96-98,126-131,135-140,149,152-153,158-159,164-167,271-275,278-283,298,301-302,309-310,336,339-344,348-353,362,365-366,371-372,377-380,484-489,494-495,498-501,521-526,529-534,538-543,546-552,563-564,577-581,586-591,594-601,618,622-627,631-636,641-644,646,649-653,656-659,662-668,671-676,681-685,687-695,697-702,704-707,710-711,714-716,718-719,722-724
+scripts/game_flow.gd
+  b7df842ae042c43f 157-160,179-182,188,193-201,340-382,623
+data/assets/ui/card_face_placeholder.png.import
+  b7df842ae042c43f 1-40
+data/assets/ui/decor_big_5.png.import
+  b7df842ae042c43f 1-40
+data/assets/ui/emblem_key_2.png.import
+  b7df842ae042c43f 1-40
+data/assets/ui/icon_fire_slash.png.import
+  b7df842ae042c43f 1-40
+design/30-card/PRD.md
+  b7df842ae042c43f 4,8,10-21,169
+data/assets/ui/button_blue_9slides.png.import
+  b7df842ae042c43f 1-40
+data/README.md
+  b7df842ae042c43f 21,31-32,58-60
+data/assets/ui/icon_regular_02.png.import
+  b7df842ae042c43f 1-40
+project.godot
+  b7df842ae042c43f 23
+tools/probe/combat_rules_probe.gd
+  b7df842ae042c43f 178-188
+design/README.md
+  b7df842ae042c43f 13
+design/00-overview/constraints.md
+  b7df842ae042c43f 21-22,25-28
+scripts/tile_map_layer.gd
+  b7df842ae042c43f 12-13
+tools/probe/mechanism_probe.gd
+  b7df842ae042c43f 110,127,129-143
+data/assets/ui/button_blue_3slides.png.import
+  b7df842ae042c43f 1-40
+data/assets/ui/card_back_cover.png.import
+  b7df842ae042c43f 1-40
+design/30-card/PLAN.md
+  b7df842ae042c43f 1-323
+data/assets/ui/rarity_6.png.import
+  b7df842ae042c43f 1-40
+data/assets/ui/banner_carved_3slides.png.import
+  b7df842ae042c43f 1-40
+design/TODO.md
+  b7df842ae042c43f 196-200
+data/assets/ui/card_minion_4.png.import
+  b7df842ae042c43f 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "04d540b558597d976ae119179aeb7cf0055ca78f",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        },
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 1314,
+      "total_deletions": 139,
+      "accepted_lines": 1138,
+      "overriden_lines": 85,
+      "per_file_stats": {
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "design/README.md": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 1
+        },
+        "data/assets/ui/icon_fire_slash.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/decor_small_6.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/decor_big_5.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/rarity_6.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_minion_4.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "project.godot": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/tile_map_layer.gd": {
+          "additions": 2,
+          "deletions": 2,
+          "accepted_lines": 2
+        },
+        "design/30-card/PRD.md": {
+          "additions": 16,
+          "deletions": 1,
+          "accepted_lines": 16
+        },
+        "data/assets/ui/card_back_cover.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "tools/probe/mechanism_probe.gd": {
+          "additions": 19,
+          "deletions": 4,
+          "accepted_lines": 17
+        },
+        "design/TODO.md": {
+          "additions": 5,
+          "accepted_lines": 5
+        },
+        "design/30-card/PLAN.md": {
+          "additions": 387,
+          "deletions": 64,
+          "accepted_lines": 323
+        },
+        "scripts/game_flow.gd": {
+          "additions": 62,
+          "deletions": 5,
+          "accepted_lines": 62
+        },
+        "tools/probe/combat_rules_probe.gd": {
+          "additions": 11,
+          "accepted_lines": 11
+        },
+        "data/assets/ui/icon_regular_02.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "data/assets/ui/emblem_key_2.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "design/00-overview/constraints.md": {
+          "additions": 7,
+          "deletions": 7,
+          "accepted_lines": 6
+        },
+        "sences/main.tscn": {
+          "additions": 315,
+          "deletions": 52,
+          "accepted_lines": 208,
+          "overriden_lines": 85
+        },
+        "data/README.md": {
+          "additions": 6,
+          "deletions": 1,
+          "accepted_lines": 6
+        }
+      }
+    }
+  }
+}
