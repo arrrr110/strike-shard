@@ -18,6 +18,7 @@
 | `assets/fonts/` | 实际使用的字体：`BelweGotisch-VGRB.ttf`（只取数字） | `assets/icons/stat_number_label_settings.tres` |
 | `assets/icons/` | 数值图标 `icon_attack_coin.png` / `icon_hp_drop.png`，以及数字样式 `stat_number_label_settings.tres`（Belwe Gotisch、字号、描边；`player.tscn` / `mob.tscn` 的 `value` Label 共用） | `player.tscn`、`mob.tscn` |
 | `assets/effects/` | 结算特效水平条带序列帧：`slash_{fire,water,ultimate,double_wind,lightning,poisonous}.png`（6 款刀光，默认用 ultimate）、`explosion.png`（9 帧爆炸）。帧数/单帧尺寸见下表；裁切规则与复现见 `tools/cut_effects.py` | `scripts/vfx.gd`、`sences/main.tscn` 的 `Vfx` 节点 |
+| `assets/ui/` | UI 占位美术：`card_minion_4.png` / `emblem_key_2.png`（主动技叠图）、`rarity_6.png`（费用水晶-满 / 主动技费用角标）、`decor_small_6.png`（水晶-空）、`card_back_cover.png`（卡背）、`card_face_placeholder.png`（手牌卡面占位）、`decor_big_5.png`（牌库叠图）、`banner_carved_3slides.png`（日志底板）、`button_blue_9slides.png`（日志条目底）、`button_blue_3slides.png`（发射按钮图标）、`icon_fire_slash.png`（日志条目图标）、`icon_regular_02.png`（设置按钮图标） | `sences/main.tscn`（2026-12-21 用户配置的占位） |
 | `characters/` | `CharacterDef`：`<id>.tres`，id = 文件名 | `character_pool.tres`、`battle_setup.gd` |
 | `characters/visuals/` | 角色立绘 `<id>.png` + 对应 `SpriteFrames` `<id>.tres` | `characters/<id>.tres`、`player.tscn` / `mob.tscn` |
 | `rosters/` | 卡组构筑测试数据 `debug_roster.tres`（`RosterDef` / `BuildSlot`） | `battle_setup.gd` |
@@ -27,7 +28,8 @@
 
 **留在素材库、没进 `data/` 的**（备忘，别误引用）：
 - 字体：`dodge_the_creeps_2d_assets/fonts/HarmonyOS_Sans_SC.ttf`、`Xolonium-Regular.ttf`（未使用）。
-- 特效：Tiny Swords 的 `Effects/Fire`（循环火焰，不是撞击/结算形态）；CraftPix 的 `AI` / `EPS` / `Icons` / 预览 GIF 等非 PNG 序列帧部分。
+- 特效：Tiny Swords 的 `Effects/Fire`（循环火焰，不是撞击/结算形态）；CraftPix 的 `AI` / `EPS` / 其余 PNG 序列帧 / 预览 GIF。
+- 卡面素材：`dodge_the_creeps_2d_assets/1_Free Pack/` 中除 `assets/ui/` 已归位的那 7 张外的其余卡框/装饰（未用到）。
 
 ### 特效条带规格（`data/assets/effects/`）
 
@@ -53,3 +55,6 @@
 | `assets/bases/*`、`assets/icons/*`、`characters/visuals/*.png` | 项目内 AI 生成 / 自制 | — |
 | `assets/effects/slash_*.png` | CraftPix「Free Magic Slash Effects Asset Pack」（`craftpix-net-837255-...`）；包内 `license.txt` 指向 <https://craftpix.net/file-licenses/> | 6 款刀光全部入库备用；**当前默认只用 `slash_ultimate.png`**，其余留给技能/元素按款接。商业发行前核对 CraftPix 免费许可条款 |
 | `assets/effects/explosion.png` | Tiny Swords (Update 010) 的 `Effects/Explosion/Explosions.png` | 素材包内未附许可文件，以原发布页为准 |
+| `assets/ui/*`（7 张卡面/水晶/主动技叠图：`card_minion_4` / `emblem_key_2` / `rarity_6` / `decor_small_6` / `card_back_cover` / `card_face_placeholder` / `decor_big_5`） | `1_Free Pack` — Dumivid, Pack: Mechanized Magic（包内 `_License.txt`：**CC0 1.0 Universal**，版权放弃） | 占位美术，可自由使用/替换 |
+| `assets/ui/*`（3 张 Tiny Swords UI：`banner_carved_3slides` / `button_blue_9slides` / `button_blue_3slides`、`icon_regular_02`） | Tiny Swords (Update 010) 的 `UI/` | 与 explosion 同包；素材包内未附许可文件，以原发布页为准 |
+| `assets/ui/icon_fire_slash.png` | CraftPix「Free Magic Slash Effects」的 `Icons/PNG/Icons_Fire Slash.png` | 与 `slash_*.png` 同包，许可见上 |

@@ -107,7 +107,7 @@ func _process(delta: float) -> bool:
 
 func _boot() -> void:
 	print("\n-- 开机 --")
-	var label := _scene.get_node_or_null("UI/OwnerHp") as Label
+	var label := _scene.get_node_or_null("UI/Overlay/OwnerHp") as Label
 	var phase_label := _flow.get("_phase_label") as Label
 	_check(_camera != null, "ShakeCamera 在场景里")
 	if _camera != null:
@@ -124,8 +124,23 @@ func _boot() -> void:
 			"阶段名标签接通了（%s）" % ("—" if phase_label == null else phase_label.text))
 	_check(_flow.get("_end_turn_button") != null, "结束回合按钮接通了")
 	_check(_flow.get("_reset_button") != null, "重置按钮接通了")
-	for pair in [["UI/WorldPositionLabel", "调试坐标标签 A"], ["UI/PlayerPositionLabel", "调试坐标标签 B"]]:
+	for pair in [["UI/Overlay/WorldPositionLabel", "调试坐标标签 A"], ["UI/Overlay/PlayerPositionLabel", "调试坐标标签 B"]]:
 		_check(_scene.get_node_or_null(pair[0]) != null, pair[1] + " 在 UI 层")
+	# C1 容器化：功能区容器 & 槽位必须都在（get_node_or_null 路径写错会静默失败）
+	for path in ["UI/EnemyHud", "UI/PlayerHud", "UI/LogPanel", "UI/RightPanel",
+			"UI/Overlay", "UI/Targeting", "UI/DetailPanel", "UI/SettingsButton", "UI/SettingsPopup"]:
+		_check(_scene.get_node_or_null(path) != null, "UI 容器 %s 在" % path)
+	for path in ["UI/EnemyHud/Avatar/hp/value", "UI/PlayerHud/Avatar/hp/value",
+			"UI/EnemyHud/ActiveSkill", "UI/PlayerHud/ActiveSkill",
+			"UI/EnemyHud/EnemyHand", "UI/EnemyHud/EnemyMana",
+			"UI/PlayerHud/Hand", "UI/PlayerHud/PlayerMana",
+			"UI/EnemyHud/EnemyMana/filled1", "UI/EnemyHud/EnemyMana/empty10",
+			"UI/PlayerHud/PlayerMana/filled1", "UI/PlayerHud/PlayerMana/empty10",
+			"UI/RightPanel/EnemyDeck/Count", "UI/RightPanel/PlayerDeck/Count",
+			"UI/SettingsPopup/SurrenderButton"]:
+		_check(_scene.get_node_or_null(path) != null, "UI 槽位 %s 在" % path)
+	_check(_flow.get("_settings_button") != null and _flow.get("_settings_popup") != null,
+			"设置按钮 / 弹窗已接上")
 	_goto(St.LAYOUT)
 
 

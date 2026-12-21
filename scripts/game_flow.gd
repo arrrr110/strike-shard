@@ -154,6 +154,10 @@ var _camera: ShakeCamera = null
 ## 结算特效宿主（世界层节点，见 scripts/vfx.gd）。缺席时静默跳过：表现不该拦住规则。
 var _vfx: Vfx = null
 var _owner_hp_label: Label = null
+## 设置弹窗（C1 容器骨架）：齿轮按钮开合；投降判负；选项页置灰占位。
+var _settings_button: Button = null
+var _settings_popup: Control = null
+var _surrender_button: Button = null
 
 
 func _ready() -> void:
@@ -172,19 +176,29 @@ func _ready() -> void:
 	# 加相机时这些节点从 `main` 下搬进了 UI 层（世界坐标里的东西会跟着抖，屏幕 UI 不该跟着），
 	# 但**搬完忘了改这里的路径**——用的又是 `get_node_or_null`，于是静默失败：
 	# 阶段名不显示、"结束回合"与"重置"两个按钮直接变死。这类错不会报错，只会"点了没反应"。
-	_phase_label = get_node_or_null("../UI/LifeCycle") as Label
-	_end_turn_button = get_node_or_null("../UI/EndTurnButton") as Button
+	# 2026-12-21 C1 容器化后：LifeCycle/OwnerHp/ResetButton 在 `UI/Overlay`，
+	# 发射/结束回合按钮在 `UI/RightPanel`；路径由 mechanism_probe 断言防静默失败。
+	_phase_label = get_node_or_null("../UI/Overlay/LifeCycle") as Label
+	_end_turn_button = get_node_or_null("../UI/RightPanel/EndTurnButton") as Button
 
 	if _end_turn_button != null:
 		# 发射和结束回合合并成一个按钮（2026-11-08）：就绪/角度两态是「发射」，
 		# 其余状态是「结束回合」（空过）。具体由 _on_turn_action_pressed 分流。
 		_end_turn_button.pressed.connect(_on_turn_action_pressed)
-	_reset_button = get_node_or_null("../UI/ResetButton") as Button
+	_reset_button = get_node_or_null("../UI/Overlay/ResetButton") as Button
 	if _reset_button != null:
 		_reset_button.pressed.connect(reset_match)
 	_camera = get_node_or_null("../ShakeCamera") as ShakeCamera
 	_vfx = get_node_or_null("../Vfx") as Vfx
-	_owner_hp_label = get_node_or_null("../UI/OwnerHp") as Label
+	_owner_hp_label = get_node_or_null("../UI/Overlay/OwnerHp") as Label
+	# 设置弹窗（C1）：齿轮开合；投降判负；「设置」选项按钮在场景里置灰占位。
+	_settings_button = get_node_or_null("../UI/SettingsButton") as Button
+	_settings_popup = get_node_or_null("../UI/SettingsPopup") as Control
+	_surrender_button = get_node_or_null("../UI/SettingsPopup/SurrenderButton") as Button
+	if _settings_button != null:
+		_settings_button.pressed.connect(_toggle_settings_popup)
+	if _surrender_button != null:
+		_surrender_button.pressed.connect(_on_surrender_pressed)
 	owner_hp_changed.connect(_on_owner_hp_changed)
 	owner_pending_damage_changed.connect(_on_owner_pending_damage_changed)
 	_update_owner_hp_label()
@@ -323,7 +337,49 @@ func _leave(p: Phase) -> void:
 ## 操作许可：只有"我的回合"、本回合还没发射过、**且没有表现在播**，才允许选中/蓄力。
 ## TurnController 每次按下左键前问一句（spec："操作许可由阶段机发放"）。
 func can_operate_pieces() -> bool:
-	return phase == Phase.PLAYER_TURN and launch_available[0] and not is_presenting() and not match_over
+	return phase == Phase.PLAYER_TURN and launch_available[0] and not is_presenting() \
+			and not match_over and not _popup_open()
+
+
+## 设置弹窗开着视作「有模态 UI」：不给操作许可，否则点弹窗空白处会穿透点到棋盘。
+func _popup_open() -> bool:
+	return _settings_popup != null and is_instance_valid(_settings_popup) \
+			and _settings_popup.visible
+
+
+func _toggle_settings_popup() -> void:
+	if _settings_popup == null or not is_instance_valid(_settings_popup):
+		return
+	_settings_popup.visible = not _settings_popup.visible
+	if _settings_popup.visible and _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"clear_selection"):
+		_turn_controller.clear_selection() # 打开弹窗时收起选中/瞄准，免得拖拽状态挂着
+
+
+func _hide_settings_popup() -> void:
+	if _settings_popup != null and is_instance_valid(_settings_popup):
+		_settings_popup.visible = false
+
+
+func _on_surrender_pressed() -> void:
+	surrender(0)
+
+
+## 投降：本局判负，对方获胜（设置弹窗 → 投降）。
+## 「头像直接爆炸」的视觉【未实现】——留给表现层（C4）。
+func surrender(owner_id: int) -> void:
+	if match_over:
+		return
+	if owner_id < 0 or owner_id >= 2:
+		return
+	match_over = true
+	winner = 1 - owner_id
+	_hide_settings_popup()
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"clear_selection"):
+		_turn_controller.clear_selection()
+	_update_button()
+	_update_owner_hp_label()
 
 
 ## 敌方回合的出手许可。**与玩家共用同一个发射边锁机制**（决策 11：
@@ -564,6 +620,7 @@ func reset_match() -> void:
 		_camera.stop()
 	if _vfx != null and is_instance_valid(_vfx):
 		_vfx.clear() # 旧一局的刀光/爆炸别飘进新一局
+	_hide_settings_popup()
 
 	if _turn_controller != null and is_instance_valid(_turn_controller):
 		_turn_controller.clear_selection()

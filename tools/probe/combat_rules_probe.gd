@@ -175,6 +175,17 @@ func _run() -> void:
 	_check(_pending(0) == 0 and _pending(1) == 0, "待结算池清零")
 	_check(not _flow.match_over and _flow.winner == -1, "match_over / winner 复位")
 
+	print("\n-- 设置弹窗与投降（C1）--")
+	_flow.call("_toggle_settings_popup")
+	_check(bool(_flow.call("_popup_open")), "齿轮打开弹窗（_popup_open = true）")
+	_flow.reset_match()
+	_check(not bool(_flow.call("_popup_open")), "reset 会收起弹窗")
+	_flow.surrender(0)
+	_check(_flow.match_over and _flow.winner == 1,
+			"我方投降 → match_over 且敌方胜（winner = %d）" % _flow.winner)
+	_flow.reset_match()
+	_check(not _flow.match_over and _flow.winner == -1, "投降后 reset 复位")
+
 
 func _pieces_by_side() -> Array:
 	var mine: Array = []

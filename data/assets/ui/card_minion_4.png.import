@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu050k1b81pbk"
-path="res://.godot/imported/playerGrey_walk1.png-794ce7dd9f8f9d32d2ddb9dd5b5c6911.ctex"
+uid="uid://dyfilornxgav3"
+path="res://.godot/imported/card_minion_4.png-a636060e17b48be25e376561cc5054b8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://dodge_the_creeps_2d_assets/art/playerGrey_walk1.png"
-dest_files=["res://.godot/imported/playerGrey_walk1.png-794ce7dd9f8f9d32d2ddb9dd5b5c6911.ctex"]
+source_file="res://data/assets/ui/card_minion_4.png"
+dest_files=["res://.godot/imported/card_minion_4.png-a636060e17b48be25e376561cc5054b8.ctex"]
 
 [params]
 

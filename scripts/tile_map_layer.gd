@@ -9,5 +9,5 @@ extends TileMapLayer
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		$"../UI/WorldPositionLabel".text = "World Position:" + str(get_global_mouse_position())
-		$"../UI/PlayerPositionLabel".text = "Player Position:" + str($"../StaticBody2D/Player1".position)
+		$"../UI/Overlay/WorldPositionLabel".text = "World Position:" + str(get_global_mouse_position())
+		$"../UI/Overlay/PlayerPositionLabel".text = "Player Position:" + str($"../StaticBody2D/Player1".position)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4pi5cpu1fqve"
-path="res://.godot/imported/playerGrey_walk2.png-9e652863850c272ea5fd5b9c411b2b18.ctex"
+uid="uid://6m5l7pl6bptf"
+path="res://.godot/imported/ss-surface.svg-11f5754daf7cedff3d087bc4d978bd0d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://dodge_the_creeps_2d_assets/art/playerGrey_walk2.png"
-dest_files=["res://.godot/imported/playerGrey_walk2.png-9e652863850c272ea5fd5b9c411b2b18.ctex"]
+source_file="res://design/30-card/ss-surface.svg"
+dest_files=["res://.godot/imported/ss-surface.svg-11f5754daf7cedff3d087bc4d978bd0d.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

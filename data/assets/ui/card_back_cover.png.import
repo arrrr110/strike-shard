@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyosrjvgu4txh"
-path="res://.godot/imported/enemyWalking_1.png-902598647b52eae2465ee15bb048e05f.ctex"
+uid="uid://cdmutxyv6j3da"
+path="res://.godot/imported/card_back_cover.png-4abdc34fd6735693d15f242144d1198d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://dodge_the_creeps_2d_assets/art/enemyWalking_1.png"
-dest_files=["res://.godot/imported/enemyWalking_1.png-902598647b52eae2465ee15bb048e05f.ctex"]
+source_file="res://data/assets/ui/card_back_cover.png"
+dest_files=["res://.godot/imported/card_back_cover.png-4abdc34fd6735693d15f242144d1198d.ctex"]
 
 [params]
 
