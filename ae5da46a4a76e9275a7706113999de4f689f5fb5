@@ -1,0 +1,103 @@
+scripts/mana_hud.gd
+  b7df842ae042c43f 12-14,17,21-23,28,30-32,44,51-58,85-86,96-116
+scripts/game_flow.gd
+  b7df842ae042c43f 77-80,179-182,227-234,367,424-473,1172
+tools/probe/mana_probe.gd
+  b7df842ae042c43f 3-4,7-9,24,36-38,60-65,95,102,107,113,118,123,133,145-193,197,211,233-239
+scripts/enemy_bot.gd
+  b7df842ae042c43f 104-106,111-117
+design/30-card/PLAN.md
+  b7df842ae042c43f 203-206,316
+design/30-card/PRD.md
+  b7df842ae042c43f 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "ae5da46a4a76e9275a7706113999de4f689f5fb5",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 213,
+      "total_deletions": 17,
+      "accepted_lines": 452,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "tools/probe/mana_probe.gd": {
+          "additions": 84,
+          "deletions": 15,
+          "accepted_lines": 83
+        },
+        "design/30-card/PLAN.md": {
+          "additions": 5,
+          "deletions": 1,
+          "accepted_lines": 5
+        },
+        "sences/main.tscn": {
+          "deletions": 1
+        },
+        "scripts/game_flow.gd": {
+          "additions": 68,
+          "accepted_lines": 68
+        },
+        "scripts/mana_hud.gd": {
+          "additions": 43,
+          "accepted_lines": 43
+        },
+        "data/assets/ui/card_back_cover.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_minion_4.png.import": {
+          "accepted_lines": 40
+        },
+        "scripts/enemy_bot.gd": {
+          "additions": 12,
+          "accepted_lines": 12
+        },
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "accepted_lines": 40
+        },
+        "design/30-card/PRD.md": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    }
+  }
+}
