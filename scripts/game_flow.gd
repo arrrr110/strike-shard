@@ -47,12 +47,18 @@ signal owner_damage_settled(owner_id: int, amount: int)
 signal zoc_detected(target: RigidBody2D, coverers: Array)
 ## ZOC 攻击已施加（单向）。携带目标与实际扣掉的血量。
 signal zoc_attacked(target: RigidBody2D, damage: int)
+## 归属方费用（水晶）变化。索引 = owner_id；mana = 当前可用，mana_max = 已解锁总数。
+signal mana_changed(owner_id: int, mana: int, mana_max: int)
 
 ## 各归属方的当前血量，索引 = owner_id
 var owner_hp: Array[int] = []
 ## 各归属方**即将在回合末承受的伤害**，索引 = 承受伤害的归属方。
 ## 来源：该归属方的棋子已经 0 血后受到的攻击（碰撞/ZOC/技能，MVP 先接前两者）。
 var owner_pending_damage: Array[int] = []
+## 各归属方的费用（水晶）：索引 = owner_id。**初值 0；每方自己回合开始 +growth 并刷新**（2026-12-22）。
+## mana = 当前可用（出牌/主动技消耗它）；mana_max = 已解锁总数（含本回合已消耗的）。
+var mana: Array[int] = [0, 0]
+var mana_max: Array[int] = [0, 0]
 ## 对局是否结束；winner：0/1 = 获胜归属方，-1 = 平局（仅在 match_over 为真时有意义）
 var match_over := false
 var winner := -1
@@ -61,6 +67,12 @@ var winner := -1
 ## 归属方血量池（对局级状态，比回合并寿）。索引 = `owner_id`。
 ## 归零即该方失败、对局结束。
 @export var owner_max_hp: int = 99
+
+@export_group("费用（水晶）")
+## 水晶槽上限（UI 共 10 个槽；暂按 10 封顶）
+@export_range(1, 10, 1) var mana_cap: int = 10
+## 每方自己回合开始时增长并刷新的水晶数（第 1 回合 1、第 2 回合 2……）
+@export_range(0, 10, 1) var mana_growth: int = 1
 
 @export_group("节奏")
 ## TURN_START / TURN_END / ENEMY_TURN 各自的停留时长。只为看得见，没有规则含义
@@ -154,6 +166,12 @@ var _camera: ShakeCamera = null
 ## 结算特效宿主（世界层节点，见 scripts/vfx.gd）。缺席时静默跳过：表现不该拦住规则。
 var _vfx: Vfx = null
 var _owner_hp_label: Label = null
+## 头像上的归属方血量数值（2026-12-22 实装：显示真实 owner_hp；Player=owner 0，Enemy=owner 1）
+var _player_hp_label: Label = null
+var _enemy_hp_label: Label = null
+## 费用水晶显示（ManaHud，挂在 UI/{Player,Enemy}Hud/Mana 容器上）
+var _player_mana_hud: ManaHud = null
+var _enemy_mana_hud: ManaHud = null
 ## 设置弹窗（C1 容器骨架）：齿轮按钮开合；投降判负；选项页置灰占位。
 var _settings_button: Button = null
 var _settings_popup: Control = null
@@ -170,14 +188,16 @@ func _ready() -> void:
 		register_piece(p)
 	owner_hp = [owner_max_hp, owner_max_hp]
 	owner_pending_damage = [0, 0]
+	mana = [0, 0]
+	mana_max = [0, 0]
 	_turn_controller = get_tree().get_first_node_in_group(&"turn_controller")
 
 	# ⚠️ **UI 全在 `UI/`（CanvasLayer）下，路径里必须带 `UI/`。**
 	# 加相机时这些节点从 `main` 下搬进了 UI 层（世界坐标里的东西会跟着抖，屏幕 UI 不该跟着），
 	# 但**搬完忘了改这里的路径**——用的又是 `get_node_or_null`，于是静默失败：
 	# 阶段名不显示、"结束回合"与"重置"两个按钮直接变死。这类错不会报错，只会"点了没反应"。
-	# 2026-12-21 C1 容器化后：LifeCycle/OwnerHp/ResetButton 在 `UI/Overlay`，
-	# 发射/结束回合按钮在 `UI/RightPanel`；路径由 mechanism_probe 断言防静默失败。
+	# 2026-12-21 C1 容器化后：LifeCycle/OwnerHp 在 `UI/Overlay`，发射/结束回合按钮在
+	# `UI/RightPanel`，重置移入 `UI/SettingsPopup`（2026-12-22）；路径由 mechanism_probe 断言防静默失败。
 	_phase_label = get_node_or_null("../UI/Overlay/LifeCycle") as Label
 	_end_turn_button = get_node_or_null("../UI/RightPanel/EndTurnButton") as Button
 
@@ -185,12 +205,17 @@ func _ready() -> void:
 		# 发射和结束回合合并成一个按钮（2026-11-08）：就绪/角度两态是「发射」，
 		# 其余状态是「结束回合」（空过）。具体由 _on_turn_action_pressed 分流。
 		_end_turn_button.pressed.connect(_on_turn_action_pressed)
-	_reset_button = get_node_or_null("../UI/Overlay/ResetButton") as Button
+	_reset_button = get_node_or_null("../UI/SettingsPopup/ResetButton") as Button
 	if _reset_button != null:
 		_reset_button.pressed.connect(reset_match)
 	_camera = get_node_or_null("../ShakeCamera") as ShakeCamera
 	_vfx = get_node_or_null("../Vfx") as Vfx
 	_owner_hp_label = get_node_or_null("../UI/Overlay/OwnerHp") as Label
+	_player_hp_label = get_node_or_null("../UI/PlayerHud/Avatar/hp/value") as Label
+	_enemy_hp_label = get_node_or_null("../UI/EnemyHud/Avatar/hp/value") as Label
+	_player_mana_hud = get_node_or_null("../UI/PlayerHud/PlayerMana") as ManaHud
+	_enemy_mana_hud = get_node_or_null("../UI/EnemyHud/EnemyMana") as ManaHud
+	_refresh_mana_hud() # 开局 0 水晶：filled 全隐藏、empty 插槽常显
 	# 设置弹窗（C1）：齿轮开合；投降判负；「设置」选项按钮在场景里置灰占位。
 	_settings_button = get_node_or_null("../UI/SettingsButton") as Button
 	_settings_popup = get_node_or_null("../UI/SettingsPopup") as Control
@@ -304,6 +329,9 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 			_end_turn_requested = false
 		Phase.PLAYER_TURN:
 			_active_owner = 0
+			# 自己的回合开始（不是 MOTION 打完回访）：水晶 +1 并刷新（消耗的灰水晶充能完毕）
+			if from != Phase.MOTION:
+				_start_turn_mana(0)
 		Phase.ENEMY_TURN:
 			# 玩家回合末的归属方结算：TURN_END 停留结束、进入敌方回合前。
 			# 现阶段没有回合结束技能；等技能系统落地后，这个调用点要放到技能之后。
@@ -314,6 +342,7 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 			# 重开会让它一回合打两发 —— 和玩家那边是同一个坑（枢纽会被 MOTION 回访）。
 			if from != Phase.MOTION:
 				launch_available[1] = true
+				_start_turn_mana(1)
 		Phase.TURN_END:
 			_end_turn_requested = false # 意愿被兑现了，清掉
 
@@ -339,6 +368,42 @@ func _leave(p: Phase) -> void:
 func can_operate_pieces() -> bool:
 	return phase == Phase.PLAYER_TURN and launch_available[0] and not is_presenting() \
 			and not match_over and not _popup_open()
+
+
+# ---------- 费用（水晶） ----------
+
+## 某一方自己的回合开始：水晶 `mana_growth` 增长（夹 `mana_cap`）并**刷新** ——
+## 上回合被消耗（灰掉）的水晶全部充能完毕（mana 回到上限）。
+## 2026-12-22 用户定：初值 0；第 1 回合我方行动开始 1 颗、敌方行动开始 1 颗；第 2 回合各 2 颗……
+func _start_turn_mana(owner_id: int) -> void:
+	if owner_id < 0 or owner_id >= mana_max.size():
+		return
+	var new_max: int = mini(mana_max[owner_id] + mana_growth, mana_cap)
+	mana_max[owner_id] = new_max
+	mana[owner_id] = new_max
+	mana_changed.emit(owner_id, mana[owner_id], mana_max[owner_id])
+	_refresh_mana_hud()
+
+
+## 消耗费用（C2 出牌 / 主动技都走这里）。不够返回 false。
+## **消耗的水晶不消失**：显示层给已消耗的水晶盖黑色半透明蒙版（ManaHud），
+## 直到该方下个回合开始刷新回满。返回是否扣费成功。
+func spend_mana(owner_id: int, amount: int) -> bool:
+	if owner_id < 0 or owner_id >= mana.size() or amount < 0:
+		return false
+	if mana[owner_id] < amount:
+		return false
+	mana[owner_id] -= amount
+	mana_changed.emit(owner_id, mana[owner_id], mana_max[owner_id])
+	_refresh_mana_hud()
+	return true
+
+
+func _refresh_mana_hud() -> void:
+	if _player_mana_hud != null and is_instance_valid(_player_mana_hud):
+		_player_mana_hud.set_values(mana[0], mana_max[0])
+	if _enemy_mana_hud != null and is_instance_valid(_enemy_mana_hud):
+		_enemy_mana_hud.set_values(mana[1], mana_max[1])
 
 
 ## 设置弹窗开着视作「有模态 UI」：不给操作许可，否则点弹窗空白处会穿透点到棋盘。
@@ -596,6 +661,11 @@ func reset_match() -> void:
 	for i in owner_pending_damage.size():
 		owner_pending_damage[i] = 0
 		owner_pending_damage_changed.emit(i, 0)
+	for i in mana.size():
+		mana[i] = 0
+		mana_max[i] = 0
+		mana_changed.emit(i, 0, 0)
+	_refresh_mana_hud()
 	match_over = false
 	winner = -1
 
@@ -1101,6 +1171,11 @@ func _on_owner_pending_damage_changed(_owner_id: int, _amount: int) -> void:
 
 
 func _update_owner_hp_label() -> void:
+	# 头像血量数值（真实 owner_hp，99 实装）：Player = owner 0，Enemy = owner 1
+	if _player_hp_label != null and is_instance_valid(_player_hp_label) and owner_hp.size() > 0:
+		_player_hp_label.text = str(owner_hp[0])
+	if _enemy_hp_label != null and is_instance_valid(_enemy_hp_label) and owner_hp.size() > 1:
+		_enemy_hp_label.text = str(owner_hp[1])
 	if _owner_hp_label == null or not is_instance_valid(_owner_hp_label):
 		return
 	var lines := PackedStringArray()

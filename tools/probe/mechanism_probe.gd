@@ -137,10 +137,16 @@ func _boot() -> void:
 			"UI/EnemyHud/EnemyMana/filled1", "UI/EnemyHud/EnemyMana/empty10",
 			"UI/PlayerHud/PlayerMana/filled1", "UI/PlayerHud/PlayerMana/empty10",
 			"UI/RightPanel/EnemyDeck/Count", "UI/RightPanel/PlayerDeck/Count",
-			"UI/SettingsPopup/SurrenderButton"]:
+			"UI/SettingsPopup/SurrenderButton", "UI/SettingsPopup/ResetButton"]:
 		_check(_scene.get_node_or_null(path) != null, "UI 槽位 %s 在" % path)
 	_check(_flow.get("_settings_button") != null and _flow.get("_settings_popup") != null,
 			"设置按钮 / 弹窗已接上")
+	var php := _scene.get_node_or_null("UI/PlayerHud/Avatar/hp/value") as Label
+	var ehp := _scene.get_node_or_null("UI/EnemyHud/Avatar/hp/value") as Label
+	_check(php != null and php.text == str(_flow.owner_hp[0]),
+			"我方头像血量显示 owner_hp（%s）" % ("—" if php == null else php.text))
+	_check(ehp != null and ehp.text == str(_flow.owner_hp[1]),
+			"敌方头像血量显示 owner_hp（%s）" % ("—" if ehp == null else ehp.text))
 	_goto(St.LAYOUT)
 
 

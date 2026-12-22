@@ -25,6 +25,7 @@
 [ext_resource type="Texture2D" uid="uid://putrx5x3meu7" path="res://data/assets/ui/button_blue_3slides.png" id="11_yio88"]
 [ext_resource type="Texture2D" uid="uid://bu8bmwuc7two2" path="res://data/assets/ui/icon_fire_slash.png" id="12_52x8f"]
 [ext_resource type="Texture2D" uid="uid://bi0488iduta0d" path="res://data/assets/ui/icon_regular_02.png" id="12_ijfao"]
+[ext_resource type="Script" uid="uid://dipcygyoqb4lr" path="res://scripts/mana_hud.gd" id="13_manahud"]
 
 [sub_resource type="FontVariation" id="FontVariation_517ou"]
 
@@ -82,7 +83,7 @@ offset_left = -128.0
 offset_top = -128.0
 offset_right = 128.0
 offset_bottom = 128.0
-text = "30"
+text = "99"
 label_settings = ExtResource("3_bswka")
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -150,6 +151,7 @@ offset_top = 12.0
 offset_right = 1275.0
 offset_bottom = 88.0
 mouse_filter = 2
+script = ExtResource("13_manahud")
 
 [node name="Placeholder" type="Label" parent="UI/EnemyHud/EnemyMana" unique_id=269468161]
 modulate = Color(1, 1, 1, 0.4)
@@ -295,7 +297,7 @@ offset_left = -128.0
 offset_top = -128.0
 offset_right = 128.0
 offset_bottom = 128.0
-text = "30"
+text = "99"
 label_settings = ExtResource("3_bswka")
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -363,6 +365,7 @@ offset_top = 60.0
 offset_right = 1280.0
 offset_bottom = 138.0
 mouse_filter = 2
+script = ExtResource("13_manahud")
 
 [node name="Placeholder" type="Label" parent="UI/PlayerHud/PlayerMana" unique_id=721595487]
 modulate = Color(1, 1, 1, 0.4)
@@ -674,8 +677,16 @@ offset_right = 320.0
 offset_bottom = 204.0
 text = "投降"
 
+
+[node name="ResetButton" type="Button" parent="UI/SettingsPopup" unique_id=1807955967]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 220.0
+offset_right = 320.0
+offset_bottom = 260.0
+text = "重置对局"
+
 [node name="Overlay" type="Control" parent="UI" unique_id=1995446568]
-visible = false
 layout_mode = 3
 anchors_preset = 0
 offset_right = 1280.0
@@ -698,14 +709,6 @@ offset_left = 20.0
 offset_top = 620.0
 offset_right = 400.0
 offset_bottom = 660.0
-
-[node name="ResetButton" type="Button" parent="UI/Overlay" unique_id=1807955967]
-layout_mode = 0
-offset_left = 1196.0
-offset_top = 8.0
-offset_right = 1268.0
-offset_bottom = 40.0
-text = "重置"
 
 [node name="WorldPositionLabel" type="Label" parent="UI/Overlay" unique_id=433468619]
 visible = false

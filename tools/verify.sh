@@ -2,7 +2,7 @@
 #
 # StrikeShard 机制验证入口。
 #
-#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则 + 角色装载 + 表现层 + 结算特效（几秒）
+#   bash tools/verify.sh              # 默认回归：机制链路 + 战斗规则 + 角色装载 + 表现层 + 结算特效 + 费用水晶（几秒）
 #   bash tools/verify.sh --energy     # 冻结/动能 A/B 测量（慢，约 20 秒）
 #   bash tools/verify.sh --all        # 默认回归 + 能量 A/B
 #   bash tools/verify.sh --fresh      # 丢掉临时副本重新导入（新加了美术资源后才需要）
@@ -21,14 +21,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # $TMPDIR 在 macOS 上以 `/` 结尾，去掉免得拼出双斜杠
 _TMP="${TMPDIR:-/tmp}"
 WORK="${STRIKESHARD_VERIFY_DIR:-${_TMP%/}/strikeshard-verify}"
-# 默认回归：机制链路 + M0-1 战斗规则 + 角色装载 + 角色表现层 + 结算特效。--all 额外跑能量 A/B。
-PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "vfx_probe.gd")
+# 默认回归：机制链路 + M0-1 战斗规则 + 角色装载 + 角色表现层 + 结算特效 + 费用水晶。--all 额外跑能量 A/B。
+PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "vfx_probe.gd" "mana_probe.gd")
 FRESH=0
 
 for arg in "$@"; do
   case "$arg" in
     --energy) PROBES=("energy_probe.gd") ;;
-    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "vfx_probe.gd" "energy_probe.gd") ;;
+    --all)    PROBES=("mechanism_probe.gd" "combat_rules_probe.gd" "character_probe.gd" "presentation_probe.gd" "vfx_probe.gd" "mana_probe.gd" "energy_probe.gd") ;;
     --fresh)  FRESH=1 ;;
     -h|--help)
       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'

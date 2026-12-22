@@ -130,9 +130,11 @@ UI (CanvasLayer)
 > `Overlay/ResetButton`、`Overlay/OwnerHp`、`SettingsButton`、`SettingsPopup/SurrenderButton`）——
 > 改父级/改名后要同步 `game_flow.gd` / `tile_map_layer.gd` / `mechanism_probe.gd` 的路径。
 >
-> **2026-12-21 用户占位美术落地后确认的 C2 契约**：头像血量 = `{Enemy,Player}Hud/Avatar/hp/value`（Label）；
-> 费用水晶 = `{Enemy,Player}Mana/filled1..10` 与 `empty1..10`（C2 控制显隐，命名不要改）；
+> **2026-12-21 用户占位美术落地后确认的 C2 契约**：头像血量 = `{Enemy,Player}Hud/Avatar/hp/value`（Label，
+> 2026-12-22 已实装显示真实 `owner_hp`）；费用水晶 = `{Enemy,Player}Mana/filled1..10` 与 `empty1..10`
+> （C2 控制显隐：`filledN.visible = N <= mana`、`emptyN.visible = mana < N <= mana_max`；命名不要改）；
 > 手牌区 = `PlayerHud/Hand`；敌方手牌 = `EnemyHud/EnemyHand`；UI 占位贴图已归位 `data/assets/ui/`（12 张）。
+> 重置按钮已移入 `SettingsPopup/ResetButton`（2026-12-22）。
 
 ---
 
@@ -168,7 +170,7 @@ UI (CanvasLayer)
 
 | 项 | 建议占位 | 备注 |
 | --- | --- | --- |
-| 费用初值 / 成长 / 上限 | `1 / +1 / 10` | 每方自己的回合开始时 `mana_max += growth`（夹上限）、`mana = mana_max` |
+| 费用 | **初值 0、每方自己的回合开始 +1 并刷新**（第 1 回合各 1、第 2 回合各 2……） | 用户 2026-12-22 定；上限待定（10 个水晶槽，暂按导出参数 cap=10） |
 | 起手 | 3 张 | 开局（`MATCH_START` / 首次回合开始）抽 |
 | 每回合抽牌 | 自己回合开始抽 1 | 与费用刷新同一拍 |
 | 手牌上限 | 8 张 | 超出：新抽的牌直接进弃牌堆（占位） |
@@ -195,6 +197,9 @@ UI (CanvasLayer)
 
 ### 任务
 
+- [x] **费用（水晶）增长先行实装（2026-12-22）**：`scripts/mana_hud.gd`（`ManaHud`，挂 `EnemyMana`/`PlayerMana`）
+      + `game_flow` 的 `mana`/`mana_max`、`_start_turn_mana`（自己回合开始 +1 并刷新，MOTION 回访不重复）、
+      `spend_mana`（已消耗→黑色半透明蒙版）、上限 `mana_cap=10`、`reset_match` 归零；`mana_probe.gd` 进默认回归。
 - [ ] `CardDef` / `CardPool` / `DeckDef` + 6–8 张临时卡 `.tres` + 临时牌库。
 - [ ] `CardSystem` 状态机（牌库、手牌、弃牌、费用、抽牌、洗牌用种子 RNG）。
 - [ ] 回合开始钩子（owner 参数化）：费用增长刷新 + 抽 1。
@@ -299,7 +304,7 @@ UI (CanvasLayer)
 ## 待拍板（开工前 / 切片内定）
 
 1. ~~视口规格~~ **已定：1280×720**（2026-12-21）。
-2. 费用：初值 / 每回合成长 / 上限（建议 1 / +1 / 10）。
+2. ~~费用~~ **已定：初值 0、每方自己回合开始 +1 并刷新**（2026-12-22）；上限待定（暂按 10 个水晶槽封顶）。
 3. 手牌：起手张数、每回合抽牌数、上限、牌库张数、抽空是否洗回（建议 3 / 1 / 8 / 16 / 不洗回）。
 4. 敌方 bot 是否出牌：建议本期先不出（敌方状态对称保留、手牌只露牌背），留后续。
 5. 治疗规则：满血 / 0 血能否成为治疗目标（建议仅 `0 < hp < max_hp`）。
