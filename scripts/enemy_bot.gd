@@ -101,8 +101,20 @@ func _process(delta: float) -> void:
 	# **不管有没有打出去都要收工。** 够不着、边锁关着，都只是"这一回合不发射"，
 	# 和玩家选择不发射是同一件事；漏掉这一步会把整个敌方回合卡死。
 	_armed = false
+	# 主动技（2026-12-22）：当前无任何效果，只消耗费用；是否发动由 bot 逻辑决定。
+	if should_use_active_skill():
+		_flow.use_active_skill(1)
 	take_shot()
 	_flow.request_end_turn()
+
+
+## 本回合是否发动敌方主动技（当前主动技没有效果，只按费用消耗水晶）。
+## 占位决策：能发动（敌方回合 + 费用足够）就发动一次；
+## 以后主动技有真实效果时，在这里换成真正的取舍（评分 / 条件 / 概率）。
+func should_use_active_skill() -> bool:
+	if _flow == null or not is_instance_valid(_flow):
+		return false
+	return _flow.can_use_active_skill(1)
 
 
 ## 打一发。返回是否真的发射了。

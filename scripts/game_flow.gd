@@ -74,6 +74,10 @@ var winner := -1
 ## 每方自己回合开始时增长并刷新的水晶数（第 1 回合 1、第 2 回合 2……）
 @export_range(0, 10, 1) var mana_growth: int = 1
 
+@export_group("主动技")
+## 主动技费用（水晶数，当前 2）。当前主动技**没有任何效果**，只按费用消耗水晶（2026-12-22）。
+@export_range(0, 10, 1) var active_skill_cost: int = 2
+
 @export_group("节奏")
 ## TURN_START / TURN_END / ENEMY_TURN 各自的停留时长。只为看得见，没有规则含义
 @export_range(0.0, 5.0, 0.1) var dwell_sec: float = 1.0
@@ -172,6 +176,10 @@ var _enemy_hp_label: Label = null
 ## 费用水晶显示（ManaHud，挂在 UI/{Player,Enemy}Hud/Mana 容器上）
 var _player_mana_hud: ManaHud = null
 var _enemy_mana_hud: ManaHud = null
+## 主动技按钮（PlayerHud 可点击；EnemyHud 置灰，由 EnemyBot 在敌方回合决定是否发动）
+var _player_active_skill: Button = null
+var _enemy_active_skill: Button = null
+var _player_active_skill_hovered := false
 ## 设置弹窗（C1 容器骨架）：齿轮按钮开合；投降判负；选项页置灰占位。
 var _settings_button: Button = null
 var _settings_popup: Control = null
@@ -216,6 +224,14 @@ func _ready() -> void:
 	_player_mana_hud = get_node_or_null("../UI/PlayerHud/PlayerMana") as ManaHud
 	_enemy_mana_hud = get_node_or_null("../UI/EnemyHud/EnemyMana") as ManaHud
 	_refresh_mana_hud() # 开局 0 水晶：filled 全隐藏、empty 插槽常显
+	# 主动技（2026-12-22）：我方按钮可点击 + 悬停蓝光；敌方按钮置灰（bot 决定是否发动）
+	_player_active_skill = get_node_or_null("../UI/PlayerHud/ActiveSkill") as Button
+	_enemy_active_skill = get_node_or_null("../UI/EnemyHud/ActiveSkill") as Button
+	if _player_active_skill != null:
+		_player_active_skill.pressed.connect(_on_player_active_skill_pressed)
+		_player_active_skill.mouse_entered.connect(_on_player_active_skill_hover.bind(true))
+		_player_active_skill.mouse_exited.connect(_on_player_active_skill_hover.bind(false))
+	_sync_active_skill_cost_labels()
 	# 设置弹窗（C1）：齿轮开合；投降判负；「设置」选项按钮在场景里置灰占位。
 	_settings_button = get_node_or_null("../UI/SettingsButton") as Button
 	_settings_popup = get_node_or_null("../UI/SettingsPopup") as Control
@@ -348,6 +364,7 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 
 	_update_button()
 	_update_label()
+	_refresh_active_skill_highlight()
 
 
 func _leave(p: Phase) -> void:
@@ -404,6 +421,56 @@ func _refresh_mana_hud() -> void:
 		_player_mana_hud.set_values(mana[0], mana_max[0])
 	if _enemy_mana_hud != null and is_instance_valid(_enemy_mana_hud):
 		_enemy_mana_hud.set_values(mana[1], mana_max[1])
+	_refresh_active_skill_highlight()
+
+
+# ---------- 主动技（2026-12-22：只做费用交互，当前无任何效果） ----------
+
+## 主动技能否发动：自己的回合、本回合还没发射、没有表现/弹窗在播、可用水晶 >= 费用。
+func can_use_active_skill(owner_id: int) -> bool:
+	if match_over or owner_id < 0 or owner_id >= mana.size():
+		return false
+	if is_presenting() or _popup_open():
+		return false
+	if mana[owner_id] < active_skill_cost:
+		return false
+	if owner_id == 0:
+		return phase == Phase.PLAYER_TURN and launch_available[0]
+	return phase == Phase.ENEMY_TURN and launch_available[1]
+
+
+## 发动主动技：**当前没有任何效果**，只消耗 `active_skill_cost` 颗水晶
+## （消耗从远端开始，由 ManaHud 的黑色蒙版显示）。玩家点击 / EnemyBot 决策共用这个入口。
+func use_active_skill(owner_id: int) -> bool:
+	if not can_use_active_skill(owner_id):
+		return false
+	return spend_mana(owner_id, active_skill_cost)
+
+
+func _on_player_active_skill_pressed() -> void:
+	use_active_skill(0)
+
+
+func _on_player_active_skill_hover(on: bool) -> void:
+	_player_active_skill_hovered = on
+	_refresh_active_skill_highlight()
+
+
+## 悬停我方主动技时：若可发动（我方回合、费用足够），把**最新 N 颗正常可用的水晶**描蓝；
+## 否则不高亮。可用水晶 < N 时也不高亮。离开按钮 / 状态变化都会重新计算。
+func _refresh_active_skill_highlight() -> void:
+	if _player_mana_hud == null or not is_instance_valid(_player_mana_hud):
+		return
+	var n := active_skill_cost if _player_active_skill_hovered and can_use_active_skill(0) else 0
+	_player_mana_hud.set_highlight_count(n)
+
+
+## 让主动技按钮上的费用角标显示与导出参数 `active_skill_cost` 一致（数据只有一个来源）。
+func _sync_active_skill_cost_labels() -> void:
+	for path in ["../UI/PlayerHud/ActiveSkill/Cast/value", "../UI/EnemyHud/ActiveSkill/Cast/value"]:
+		var lbl := get_node_or_null(path) as Label
+		if lbl != null:
+			lbl.text = str(active_skill_cost)
 
 
 ## 设置弹窗开着视作「有模态 UI」：不给操作许可，否则点弹窗空白处会穿透点到棋盘。
@@ -1102,6 +1169,7 @@ func _on_piece_launched(piece: Node) -> void:
 		launch_available[body.owner_id] = false # **只关出手那一方**的边锁，另一方的原样
 	_launched_this_phase = true
 	_actor = piece as Node2D # 它成为本回合的行动角色，只有它能造成伤害
+	_refresh_active_skill_highlight() # 出手后本回合不能再发动主动技（悬停蓝光跟着收掉）
 
 
 ## 合并按钮的唯一入口（2026-11-08）：

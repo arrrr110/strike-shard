@@ -28,6 +28,7 @@
 | 费用水晶展示 | 双层贴图**同位叠放**：`empty1..10` 插槽**全程可见**；`filled1..10` 仅 `N <= mana_max` 显示；已消耗（`N > mana`）加黑色半透明蒙版 `filledN/SpentMask`（不消失），下个自己回合开始全部充电完毕。`scripts/mana_hud.gd`（`ManaHud`，挂在两个 `Mana` 容器上） | **已实装（2026-12-22）**；动效后续挂 `mana_changed` |
 | 重置入口 | **移入齿轮弹窗**（`UI/SettingsPopup/ResetButton`，文案「重置对局」）；左上/右上不再单独放重置按钮 | 已实装 |
 | 头像血量 | 头像 `Avatar/hp/value` 显示**真实 `owner_hp`**（99 实装；Player = 我方，Enemy = 敌方），随 `owner_hp_changed` / reset 刷新；占位美术待素材到位 | 已实装 |
+| 主动技（先行） | 费用 `active_skill_cost = 2`（GameFlow 导出，同步两边费用角标）。**当前无任何效果**，只按费用扣水晶。我方按钮可点击；敌方按钮置灰，只在敌方回合由 `EnemyBot.should_use_active_skill()` 决定是否发动（占位：费用够就发动一次）。hover 我方主动技：可发动时**最新 N 颗可用水晶发蓝**（复用 aura 轮廓 shader；可用 < N 无变化；离开消失）。点击后 N 颗从**远端**进入消耗（黑蒙版）；下回合刷新充能 | 已实装（2026-12-22）：`game_flow.use_active_skill` / `ManaHud.set_highlight_count`；`mana_probe` |
 
 ## 2026-12-14 收口
 

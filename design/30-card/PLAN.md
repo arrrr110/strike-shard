@@ -200,6 +200,10 @@ UI (CanvasLayer)
 - [x] **费用（水晶）增长先行实装（2026-12-22）**：`scripts/mana_hud.gd`（`ManaHud`，挂 `EnemyMana`/`PlayerMana`）
       + `game_flow` 的 `mana`/`mana_max`、`_start_turn_mana`（自己回合开始 +1 并刷新，MOTION 回访不重复）、
       `spend_mana`（已消耗→黑色半透明蒙版）、上限 `mana_cap=10`、`reset_match` 归零；`mana_probe.gd` 进默认回归。
+- [x] **主动技先行实装（2026-12-22）**：`active_skill_cost = 2`；`GameFlow.can_use_active_skill / use_active_skill`
+      （当前无效果、只扣费）；我方 `ActiveSkill` 按钮可点 + hover 蓝光（最新 N 颗可用水晶，`ManaHud.set_highlight_count`
+      复用 `aura.gdshader`）；敌方按钮置灰，`EnemyBot.should_use_active_skill()` 占位决策（费用够则敌方回合发动一次）；
+      `mana_probe` 覆盖。
 - [ ] `CardDef` / `CardPool` / `DeckDef` + 6–8 张临时卡 `.tres` + 临时牌库。
 - [ ] `CardSystem` 状态机（牌库、手牌、弃牌、费用、抽牌、洗牌用种子 RNG）。
 - [ ] 回合开始钩子（owner 参数化）：费用增长刷新 + 抽 1。
@@ -309,7 +313,7 @@ UI (CanvasLayer)
 4. 敌方 bot 是否出牌：建议本期先不出（敌方状态对称保留、手牌只露牌背），留后续。
 5. 治疗规则：满血 / 0 血能否成为治疗目标（建议仅 `0 < hp < max_hp`）。
 6. 卡牌美术来源与占位方式（先纯色卡面占位？）。
-7. **主动技**规则：每回合可用次数 / 费用 / 单体·群体效果 / 与角色或归属方的绑定方式（本期只留空槽）。
+7. **主动技**规则：每回合可用次数 / 单体·群体效果 / 与角色或归属方的绑定方式（费用交互已先行实装 2026-12-22，真实效果待设计）。
 8. 头像血量占位 **30**（用户初定）——数值体系统一时全局落地（代码/文档里的 99 仍是旧占位）。
 9. 投降的「头像爆炸」视觉、头像表情、设置页内容 —— 后续切片。
 

@@ -308,7 +308,6 @@ offset_left = 178.0
 offset_top = 49.0
 offset_right = 250.0
 offset_bottom = 121.0
-disabled = true
 text = "主动技"
 
 [node name="edge" type="Sprite2D" parent="UI/PlayerHud/ActiveSkill" unique_id=97840947]
