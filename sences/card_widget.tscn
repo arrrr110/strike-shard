@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_widget.gd" id="1_cw"]
+[ext_resource type="Texture2D" path="res://data/assets/ui/card_face_placeholder.png" id="2_face"]
+
+[node name="CardWidget" type="Button"]
+custom_minimum_size = Vector2(106, 147)
+offset_right = 106.0
+offset_bottom = 147.0
+focus_mode = 0
+flat = true
+script = ExtResource("1_cw")
+
+[node name="Visual" type="Control" parent="."]
+layout_mode = 0
+offset_right = 106.0
+offset_bottom = 147.0
+mouse_filter = 2
+
+[node name="Art" type="TextureRect" parent="Visual"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_face")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Cost" type="Label" parent="Visual"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 2.0
+offset_right = 37.0
+offset_bottom = 34.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.12, 0.07, 0.03, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="Visual"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 42.0
+offset_right = 102.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.12, 0.07, 0.03, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 13
+text = "卡牌"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Desc" type="Label" parent="Visual"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 68.0
+offset_right = 101.0
+offset_bottom = 141.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.92, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "描述"
+autowrap_mode = 3
+horizontal_alignment = 1
+vertical_alignment = 1

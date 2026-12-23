@@ -78,6 +78,28 @@ var winner := -1
 ## 主动技费用（水晶数，当前 2）。当前主动技**没有任何效果**，只按费用消耗水晶（2026-12-22）。
 @export_range(0, 10, 1) var active_skill_cost: int = 2
 
+@export_group("卡牌")
+## 洗牌 / 抽牌的种子（同种子 = 同一串手牌；联机 / 回放时注入）
+@export var card_rng_seed: int = 20261222
+
+@export_group("对局开始")
+## 先手归属方：-1 = 按 starter_rng_seed 随机；0 = 强制我方先手；1 = 强制敌方先手（调试 / 探针）
+@export_range(-1, 1, 1) var force_first_owner: int = -1
+## 先手 / 后手随机种子（同种子 → 同一先手）
+@export var starter_rng_seed: int = 20261223
+
+@export_group("卡牌动效（C4）")
+## 回合开始抽牌：屏幕正中预览停留时长（秒）
+@export_range(0.0, 3.0, 0.05) var draw_preview_hold_sec: float = 0.5
+## 多张抽牌：预览依次出现的间隔（秒）
+@export_range(0.0, 3.0, 0.05) var draw_interval_sec: float = 0.3
+## 预览卡飞入/归位时长（秒）
+@export_range(0.05, 3.0, 0.05) var card_fly_sec: float = 0.45
+## 敌方抽牌牌背飞入起点：屏幕右侧偏上画外
+@export var enemy_fly_in_from: Vector2 = Vector2(1340.0, -80.0)
+## 抓牌丢入棋盘后，卡在落点停滞多久再进燃烧效果（秒，2026-12-23）
+@export_range(0.0, 3.0, 0.1) var dropped_card_hold_sec: float = 1.0
+
 @export_group("节奏")
 ## TURN_START / TURN_END / ENEMY_TURN 各自的停留时长。只为看得见，没有规则含义
 @export_range(0.0, 5.0, 0.1) var dwell_sec: float = 1.0
@@ -180,6 +202,28 @@ var _enemy_mana_hud: ManaHud = null
 var _player_active_skill: Button = null
 var _enemy_active_skill: Button = null
 var _player_active_skill_hovered := false
+## 卡牌（C2 2026-12-22）：状态机（牌库/手牌/弃牌/疲劳）+ 手牌区视图 + 牌库剩余数字
+var _card_system: CardSystem = null
+var _hand_view: HandView = null
+var _enemy_hand_view: HandView = null
+var _player_deck_count: Label = null
+var _enemy_deck_count: Label = null
+## 当前鼠标 cover 的手牌费用（0 = 没有；用于蓝光高亮）
+var _hover_card_cost := 0
+
+## 本局先手归属方（0 我方 / 1 敌方）。我方后手时：敌方回合先开始（2026-12-23）。
+var first_owner := 0
+## 选牌期是否进行中（挡阶段机与一切操作；确认并播完动效后结束）
+var _mulligan_active := false
+## 卡牌动效播放中（挡阶段机与操作；ESC 设置除外【未实现】）
+var _card_animating := false
+## 动画期间屏蔽 state_changed 的自动 UI 刷新（由动画函数自己控制显隐）
+var _suppress_card_refresh := false
+## 抽牌预览期间手牌区隐藏末尾 N 张（新抽的卡落地后才显示）
+var _pending_player_hide := 0
+var _pending_enemy_hide := 0
+var _mulligan_layer: MulliganLayer = null
+var _card_preview_layer: CardPreviewLayer = null
 ## 设置弹窗（C1 容器骨架）：齿轮按钮开合；投降判负；选项页置灰占位。
 var _settings_button: Button = null
 var _settings_popup: Control = null
@@ -232,6 +276,26 @@ func _ready() -> void:
 		_player_active_skill.mouse_entered.connect(_on_player_active_skill_hover.bind(true))
 		_player_active_skill.mouse_exited.connect(_on_player_active_skill_hover.bind(false))
 	_sync_active_skill_cost_labels()
+	# 卡牌（C2）：手牌区视图（HandView 挂在 Hand / EnemyHand 上）+ 牌库剩余数字
+	_hand_view = get_node_or_null("../UI/PlayerHud/Hand") as HandView
+	_enemy_hand_view = get_node_or_null("../UI/EnemyHud/EnemyHand") as HandView
+	_player_deck_count = get_node_or_null("../UI/RightPanel/PlayerDeck/Count") as Label
+	_enemy_deck_count = get_node_or_null("../UI/RightPanel/EnemyDeck/Count") as Label
+	if _hand_view != null:
+		_hand_view.card_clicked.connect(_on_hand_card_clicked)
+		_hand_view.card_hovered.connect(_on_hand_card_hover)
+		_hand_view.card_drag_dropped.connect(_on_hand_card_dropped)
+	_card_system = CardSystem.new()
+	_card_system.rng_seed = card_rng_seed
+	_card_system.setup()
+	_card_system.state_changed.connect(_on_card_state_changed)
+	_card_system.fatigue_damage.connect(_on_card_fatigue_damage)
+	# C4：选牌期层 / 抽牌预览层（UI 最上层）
+	_mulligan_layer = get_node_or_null("../UI/MulliganLayer") as MulliganLayer
+	_card_preview_layer = get_node_or_null("../UI/CardPreviewLayer") as CardPreviewLayer
+	if _mulligan_layer != null:
+		_mulligan_layer.confirm_requested.connect(_on_mulligan_confirm_requested)
+		_mulligan_layer.confirm_anim_finished.connect(_on_mulligan_anim_finished)
 	# 设置弹窗（C1）：齿轮开合；投降判负；「设置」选项按钮在场景里置灰占位。
 	_settings_button = get_node_or_null("../UI/SettingsButton") as Button
 	_settings_popup = get_node_or_null("../UI/SettingsPopup") as Control
@@ -250,6 +314,7 @@ func _ready() -> void:
 	if _turn_controller != null and _turn_controller.has_signal(&"aim_state_changed"):
 		_turn_controller.aim_state_changed.connect(_on_aim_state_changed)
 
+	_begin_match_setup() # 决定先手 + 发牌 + 进选牌期（C4）
 	_enter(phase) # 开局停在 TURN_START，让玩家从头看到一整圈
 
 
@@ -260,6 +325,9 @@ func _physics_process(delta: float) -> void:
 	# **表现期间不推进阶段、也不累计停留时间**（见 is_presenting）。
 	# 碰撞暂停默认关；抖动期间仍然不推进阶段，避免玩家在画面抖着时瞄准。
 	if is_presenting():
+		return
+	# 选牌期 / 卡牌动效期间：阶段机停摆、不累计 dwell（仅 ESC 打开设置例外【未实现】）
+	if is_ui_locked():
 		return
 
 	_dwell += delta
@@ -345,9 +413,10 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 			_end_turn_requested = false
 		Phase.PLAYER_TURN:
 			_active_owner = 0
-			# 自己的回合开始（不是 MOTION 打完回访）：水晶 +1 并刷新（消耗的灰水晶充能完毕）
+			# 自己的回合开始（不是 MOTION 打完回访）：水晶 +1 并刷新（消耗的灰水晶充能完毕）；抽 1 张牌
 			if from != Phase.MOTION:
 				_start_turn_mana(0)
+				_draw_for_turn(0)
 		Phase.ENEMY_TURN:
 			# 玩家回合末的归属方结算：TURN_END 停留结束、进入敌方回合前。
 			# 现阶段没有回合结束技能；等技能系统落地后，这个调用点要放到技能之后。
@@ -359,12 +428,13 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 			if from != Phase.MOTION:
 				launch_available[1] = true
 				_start_turn_mana(1)
+				_draw_for_turn(1)
 		Phase.TURN_END:
 			_end_turn_requested = false # 意愿被兑现了，清掉
 
 	_update_button()
 	_update_label()
-	_refresh_active_skill_highlight()
+	_refresh_mana_highlight()
 
 
 func _leave(p: Phase) -> void:
@@ -380,11 +450,21 @@ func _leave(p: Phase) -> void:
 
 # ---------- 对外 ----------
 
+## 选牌期 / 卡牌动效期间：阶段机与一切操作停摆（仅 ESC 打开设置例外【未实现】）。
+func is_ui_locked() -> bool:
+	return _mulligan_active or _card_animating
+
+
+func _sync_ui_lock() -> void:
+	if _settings_button != null and is_instance_valid(_settings_button):
+		_settings_button.disabled = is_ui_locked()
+
+
 ## 操作许可：只有"我的回合"、本回合还没发射过、**且没有表现在播**，才允许选中/蓄力。
 ## TurnController 每次按下左键前问一句（spec："操作许可由阶段机发放"）。
 func can_operate_pieces() -> bool:
 	return phase == Phase.PLAYER_TURN and launch_available[0] and not is_presenting() \
-			and not match_over and not _popup_open()
+			and not match_over and not _popup_open() and not is_ui_locked()
 
 
 # ---------- 费用（水晶） ----------
@@ -421,7 +501,7 @@ func _refresh_mana_hud() -> void:
 		_player_mana_hud.set_values(mana[0], mana_max[0])
 	if _enemy_mana_hud != null and is_instance_valid(_enemy_mana_hud):
 		_enemy_mana_hud.set_values(mana[1], mana_max[1])
-	_refresh_active_skill_highlight()
+	_refresh_mana_highlight()
 
 
 # ---------- 主动技（2026-12-22：只做费用交互，当前无任何效果） ----------
@@ -430,7 +510,7 @@ func _refresh_mana_hud() -> void:
 func can_use_active_skill(owner_id: int) -> bool:
 	if match_over or owner_id < 0 or owner_id >= mana.size():
 		return false
-	if is_presenting() or _popup_open():
+	if is_presenting() or _popup_open() or is_ui_locked():
 		return false
 	if mana[owner_id] < active_skill_cost:
 		return false
@@ -453,16 +533,31 @@ func _on_player_active_skill_pressed() -> void:
 
 func _on_player_active_skill_hover(on: bool) -> void:
 	_player_active_skill_hovered = on
-	_refresh_active_skill_highlight()
+	_refresh_mana_highlight()
 
 
-## 悬停我方主动技时：若可发动（我方回合、费用足够），把**最新 N 颗正常可用的水晶**描蓝；
-## 否则不高亮。可用水晶 < N 时也不高亮。离开按钮 / 状态变化都会重新计算。
-func _refresh_active_skill_highlight() -> void:
+## 悬停我方主动技 / 手牌时：若此刻花得起（我方行动窗口 + 费用够），把**最新 N 颗正常可用的
+## 水晶**描蓝；否则不高亮（可用水晶 < N 时也不高亮）。离开 / 状态变化都会重新计算。
+## 蓝光只在我方行动回合 + 鼠标 cover 主动技或卡牌时出现（2026-12-22 用户确认）。
+func _refresh_mana_highlight() -> void:
 	if _player_mana_hud == null or not is_instance_valid(_player_mana_hud):
 		return
-	var n := active_skill_cost if _player_active_skill_hovered and can_use_active_skill(0) else 0
+	var cost := 0
+	if _player_active_skill_hovered:
+		cost = active_skill_cost
+	elif _hover_card_cost > 0:
+		cost = _hover_card_cost
+	var n := cost if _player_can_highlight(cost) else 0
 	_player_mana_hud.set_highlight_count(n)
+
+
+## 我方此刻能否为 `cost` 颗水晶点亮悬停蓝光（= 我方行动窗口内、费用够）。
+func _player_can_highlight(cost: int) -> bool:
+	if cost <= 0 or match_over or is_presenting() or _popup_open() or is_ui_locked():
+		return false
+	if phase != Phase.PLAYER_TURN or not launch_available[0]:
+		return false
+	return mana[0] >= cost
 
 
 ## 让主动技按钮上的费用角标显示与导出参数 `active_skill_cost` 一致（数据只有一个来源）。
@@ -517,7 +612,8 @@ func surrender(owner_id: int) -> void:
 ## 敌方回合的出手许可。**与玩家共用同一个发射边锁机制**（决策 11：
 ## 输入许可统一由阶段机发放）—— bot 不问这套，就绕过了边锁，"每回合一次"立刻失效。
 func can_enemy_launch() -> bool:
-	return phase == Phase.ENEMY_TURN and launch_available[1] and not is_presenting() and not match_over
+	return phase == Phase.ENEMY_TURN and launch_available[1] and not is_presenting() \
+			and not match_over and not is_ui_locked()
 
 
 ## 全场是否已停稳。**纯查询，不碰阶段机的去抖计数** —— bot 用它决定"现在能不能出手"，
@@ -706,7 +802,7 @@ func unregister_piece(p: Node) -> void:
 ## 声明"轮到的那一方不再出手了"。**玩家按结束回合按钮、bot 决策完都走这里** ——
 ## 同一个意愿位，所以"点了只记下、静止后才真的走"这条对双方自动成立。
 func request_end_turn() -> void:
-	if match_over:
+	if match_over or is_ui_locked():
 		return
 	if phase == Phase.PLAYER_TURN or phase == Phase.MOTION or phase == Phase.ENEMY_TURN:
 		_end_turn_requested = true
@@ -732,6 +828,11 @@ func reset_match() -> void:
 		mana[i] = 0
 		mana_max[i] = 0
 		mana_changed.emit(i, 0, 0)
+	_hover_card_cost = 0
+	_player_active_skill_hovered = false
+	_pending_player_hide = 0
+	_pending_enemy_hide = 0
+	_suppress_card_refresh = false
 	_refresh_mana_hud()
 	match_over = false
 	winner = -1
@@ -765,32 +866,410 @@ func reset_match() -> void:
 	# 6. 回到开局阶段（_enter 会打开发射边锁、复位 _actor、刷新按钮与阶段名）
 	var from := phase
 	phase = Phase.TURN_START
+	_begin_match_setup() # 新一局：重新决定先手 + 发牌 + 进选牌期
 	_enter(phase)
 	phase_changed.emit(from, Phase.TURN_START)
 	_update_owner_hp_label()
 
 
-# ---------- 卡牌装载（占位） ----------
+# ---------- 卡牌（C2 2026-12-22） ----------
 #
-# 回合机制的三个环节之一是"卡牌装载"：卡牌可以装载到角色上，也可以由玩家直接使用。
-# 机制本身由 design/30-card/PRD.md 独立设计，这里只留落点，**尚未实现**。
-#
-# 为什么放在阶段机上：出牌是 PLAYER_TURN 枢纽上的**动作**（不切阶段），
-# 而"此刻允不允许操作"也由阶段机发放，所以接口放这里最容易找到。
-#
-# 实现时三条不能破（写在这里免得以后忘）：
+# 出牌是 PLAYER_TURN 枢纽上的**动作**（不切阶段）；"此刻允不允许操作"由这里统一裁决。
+# 三条不能破的约束（design/30-card/PRD.md）：
 #   · 它是动作，MUST NOT 引起阶段切换
 #   · 它 MUST NOT 把"每回合一次发射"变成可累加的次数资源
 #   · 0 费卡使"还能操作"永不为空，所以回合结束只能由按钮显式声明
+#
+# C2 只做「费用 / 手牌流转」：效果出口 `_resolve_card_effect` 是空壳，C3 按 effect_id 查
+# 效果注册表经 EffectResolver 落地（含目标选择）。
+
+## 这张手牌此刻能不能打（play_card 与「抓牌丢棋盘」共用同一套门槛）。
+func can_play_card(hand_index: int) -> bool:
+	if _card_system == null or match_over:
+		return false
+	if phase != Phase.PLAYER_TURN or not launch_available[0]:
+		return false
+	if is_presenting() or _popup_open() or is_ui_locked():
+		return false
+	if hand_index < 0 or hand_index >= _card_system.hand[0].size():
+		return false
+	var card: CardDef = _card_system.hand[0][hand_index]
+	return card != null and mana[0] >= card.cost
 
 
-## 玩家直接使用一张牌。返回是否真的打出了。
-func play_card(_card: Variant) -> bool:
-	push_warning("GameFlow.play_card 尚未实现，见 design/30-card/PRD.md")
-	return false
+## 玩家使用手牌里的第 hand_index 张牌。返回是否真的打出了。
+## 要求我方行动窗口（PLAYER_TURN、本回合未发射、无表现/弹窗在播）、费用足够。
+## 成功：移出手牌进弃牌 → 扣费（花不起时不扣）→ 占位效果 → 返回 true。
+func play_card(hand_index: int, _target: Variant = null) -> bool:
+	if not can_play_card(hand_index):
+		return false
+	var card: CardDef = _card_system.hand[0][hand_index]
+	if not _card_system.remove_from_hand(0, hand_index):
+		return false
+	if card.cost > 0:
+		spend_mana(0, card.cost)
+	if _turn_controller != null and is_instance_valid(_turn_controller) 			and _turn_controller.has_method(&"clear_selection"):
+		_turn_controller.clear_selection() # 出牌时收起棋盘选中/瞄准
+	_resolve_card_effect(card, _target)
+	return true
 
 
-## 把一张牌装载到一枚角色上。返回是否装载成功。
+## 卡牌效果出口（C2 空壳）。C3：按 CardDef.effect_id 查效果注册表 → 产出事件 → EffectResolver 落地。
+func _resolve_card_effect(_card: CardDef, _target: Variant) -> void:
+	pass
+
+
+func _on_hand_card_clicked(index: int) -> void:
+	play_card(index)
+
+
+## 棋盘在屏幕上的矩形（世界 table_rect 经相机变换）。抓牌丢棋盘用它判落点。
+func board_screen_rect() -> Rect2:
+	var world := Rect2(161.0, 61.0, 460.0, 340.0)
+	for node in _pieces:
+		var tr = node.get("table_rect")
+		if tr is Rect2:
+			world = tr
+			break
+	var xf := get_viewport().get_canvas_transform()
+	var p0: Vector2 = xf * world.position
+	var p1: Vector2 = xf * world.end
+	return Rect2(p0, p1 - p0)
+
+
+## 抓牌松手（HandView 发出）：落点在棋盘内且能出牌 → 视作使用：
+## c) 丢入瞬间 play_card（移出手牌/扣费/进弃牌 → 计数器与扇形立刻更新）；
+##    拖拽的这张控件挪到预览层留在落点 → 停滞 `dropped_card_hold_sec`(1s) → 燃烧（临时效果）→ 销毁。
+## 否则（丢在棋盘外 / 费用不够 / 不在行动窗口）→ 原路飞回手牌槽位。
+func _on_hand_card_dropped(index: int, widget: CardWidget, drop_pos: Vector2) -> void:
+	if widget == null or not is_instance_valid(widget):
+		return
+	var in_board: bool = board_screen_rect().has_point(drop_pos)
+	if not in_board or not can_play_card(index):
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.return_dragged_widget(widget)
+		return
+	if _hand_view != null and is_instance_valid(_hand_view):
+		_hand_view.detach_widget(widget) # 刷新手牌时别把它 free 掉
+	if not play_card(index):
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.return_dragged_widget(widget)
+		return
+	widget.end_drag_visual()
+	widget.hover_preview_enabled = false
+	widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	widget.focus_mode = Control.FOCUS_NONE
+	widget.z_index = 0
+	if _card_preview_layer != null and is_instance_valid(_card_preview_layer):
+		widget.reparent(_card_preview_layer, true)
+		_burn_dropped_card(widget) # 异步：停滞 1s → 燃烧 → 释放
+	else:
+		widget.queue_free()
+
+
+## 丢入棋盘的卡：停滞 `dropped_card_hold_sec` 后再进燃烧效果（当前临时效果）。
+func _burn_dropped_card(w: CardWidget) -> void:
+	await get_tree().create_timer(dropped_card_hold_sec).timeout
+	if not is_instance_valid(w):
+		return
+	if _card_preview_layer == null or not is_instance_valid(_card_preview_layer):
+		w.queue_free()
+		return
+	_card_preview_layer.burn_card(w, 0.6)
+	await get_tree().create_timer(0.65).timeout
+	if is_instance_valid(w):
+		w.queue_free()
+
+
+func _on_hand_card_hover(index: int, on: bool) -> void:
+	if on and _card_system != null and index >= 0 and index < _card_system.hand[0].size():
+		var c: CardDef = _card_system.hand[0][index]
+		_hover_card_cost = c.cost if c != null else 0
+	else:
+		_hover_card_cost = 0
+	_refresh_mana_highlight()
+
+
+func _on_card_state_changed(_owner_id: int) -> void:
+	if _suppress_card_refresh:
+		return
+	_refresh_card_ui()
+
+
+## 疲劳伤害：牌库空时抽牌（1、2、3……递增）直接打归属方血量；归零即败（查胜负）。
+func _on_card_fatigue_damage(owner_id: int, amount: int) -> void:
+	if amount <= 0:
+		return
+	damage_owner(owner_id, amount)
+	_check_match_over()
+
+
+## 把 CardSystem 的状态刷到 UI：我方手牌（CardWidget 列表）、敌方手牌（牌背）、牌库剩余数。
+func _refresh_card_ui() -> void:
+	if _card_system == null:
+		return
+	_hover_card_cost = 0 # 手牌重建 → 旧悬停失效
+	var player_cards: Array = _card_system.hand[0]
+	if _mulligan_active:
+		# 选牌期：我方手牌在 MulliganLayer 的预览位里，手牌区为空
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.show_cards([], true, 0)
+	else:
+		# 抽牌预览期间：**布局仍按完整手牌数**（先引发扇形微调），末尾新卡控件先隐藏
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.show_cards(player_cards, true, _pending_player_hide)
+	var enemy_cards: Array = _card_system.hand[1]
+	if _pending_enemy_hide > 0:
+		enemy_cards = enemy_cards.slice(0, maxi(enemy_cards.size() - _pending_enemy_hide, 0))
+	if _enemy_hand_view != null and is_instance_valid(_enemy_hand_view):
+		_enemy_hand_view.show_cards(enemy_cards, false)
+	if _player_deck_count != null and is_instance_valid(_player_deck_count):
+		_player_deck_count.text = str(_card_system.deck[0].size())
+	if _enemy_deck_count != null and is_instance_valid(_enemy_deck_count):
+		_enemy_deck_count.text = str(_card_system.deck[1].size())
+	_refresh_mana_highlight()
+
+
+# ---------- 对局开始 / 选牌期 / 抽牌动效（C4 2026-12-23） ----------
+
+## 先手随机（同 starter_rng_seed → 同一先手）；force_first_owner >= 0 时强制。
+func _roll_first_owner() -> int:
+	if force_first_owner >= 0:
+		return clampi(force_first_owner, 0, 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = starter_rng_seed
+	return rng.randi_range(0, 1)
+
+
+## 新一局开场：决定先手 → 发牌（先手 3 / 后手 4）→ 打开选牌期（阶段机与操作被锁住）。
+func _begin_match_setup() -> void:
+	first_owner = _roll_first_owner()
+	_card_animating = false
+	_suppress_card_refresh = false
+	_pending_player_hide = 0
+	_pending_enemy_hide = 0
+	_mulligan_active = true
+	_hover_card_cost = 0
+	_player_active_skill_hovered = false
+	# 上一局遗留的落点卡 / 燃烧卡 / 抽牌预览一并清掉（重开一局不该带着旧特效）
+	if _card_preview_layer != null and is_instance_valid(_card_preview_layer):
+		_card_preview_layer.clear()
+	if _card_system != null:
+		_card_system.rng_seed = card_rng_seed
+		_card_system.reset_match(first_owner)
+		# 敌方不走换牌演出：起手即发好，后手方的水晶牌也立刻到位（玩家只看得到牌背/数量）
+		_card_system.confirm_mulligan(1)
+		if _mulligan_layer != null and is_instance_valid(_mulligan_layer):
+			_mulligan_layer.open(first_owner, _card_system.hand[0])
+	_refresh_card_ui()
+	_sync_ui_lock()
+
+
+## 选牌期「确定」：规则立即生效（换牌回牌库补抽 / 后手加水晶牌），随后播动画；
+## 动画结束后 `_finish_mulligan()` 解锁并开始第一回合（后手则敌方回合先开始）。
+func _on_mulligan_confirm_requested(marked: Array) -> void:
+	if not _mulligan_active or _card_animating or _card_system == null:
+		return
+	var marked_idx: Array[int] = []
+	for i in marked:
+		marked_idx.append(int(i))
+	marked_idx.sort()
+	var replacements: Array[Dictionary] = []
+	_suppress_card_refresh = true
+	if not marked_idx.is_empty():
+		replacements = _card_system.mulligan_replace(0, marked_idx)
+	_card_system.confirm_mulligan(0) # 后手：追加 1 张水晶牌
+	_suppress_card_refresh = false
+	var total: int = _card_system.hand[0].size()
+	var preview_count: int = CardSystem.SECOND_PLAYER_HAND if first_owner == 1 else CardSystem.STARTING_HAND
+	var target_centers: Array = []
+	for i in preview_count:
+		if _hand_view != null and is_instance_valid(_hand_view):
+			target_centers.append(_hand_view.slot_center_global(i, total))
+		else:
+			target_centers.append(Vector2(640.0, 640.0))
+	if _anim_instant() or _mulligan_layer == null or not is_instance_valid(_mulligan_layer):
+		if _mulligan_layer != null and is_instance_valid(_mulligan_layer):
+			_mulligan_layer.hide_layer()
+		_finish_mulligan()
+		return
+	_card_animating = true
+	_sync_ui_lock()
+	_mulligan_layer.play_confirm(marked_idx, replacements, target_centers)
+
+
+func _on_mulligan_anim_finished() -> void:
+	# 预览卡已经收缩摆到手牌区的位置：直接把这几张 CardWidget 接管成手牌，
+	# 不再 hide 之后用 HandView 重建一遍（真机：确认后还会出现一次手牌区刷新）。
+	if _mulligan_layer != null and is_instance_valid(_mulligan_layer):
+		var widgets: Array = _mulligan_layer.take_widgets()
+		if _hand_view != null and is_instance_valid(_hand_view) and _card_system != null:
+			_hand_view.adopt_cards(_card_system.hand[0], widgets)
+		_mulligan_layer.hide_layer()
+	_finish_mulligan()
+
+
+func _finish_mulligan() -> void:
+	_mulligan_active = false
+	_card_animating = false
+	_sync_ui_lock()
+	_refresh_card_ui()
+	if first_owner == 1 and phase == Phase.TURN_START:
+		_start_enemy_first_turn() # 我方后手：敌方回合先开始
+
+
+func _start_enemy_first_turn() -> void:
+	var from := phase
+	_leave(from)
+	phase = Phase.ENEMY_TURN
+	_enter(Phase.ENEMY_TURN, NO_TRANSITION)
+	phase_changed.emit(from, Phase.ENEMY_TURN)
+
+
+## 无头探针下跳过所有卡牌动效（同步完成），避免 0.5s 计时拖慢回归。
+func _anim_instant() -> bool:
+	return DisplayServer.get_name() == "headless"
+
+
+## 探针 / 调试用：跳过选牌期，按 first_owner_override（-1 = 保持当前）直接进入对局（起手已发好）。
+func debug_skip_mulligan(first_owner_override: int = -1) -> void:
+	if first_owner_override >= 0:
+		first_owner = clampi(first_owner_override, 0, 1)
+	if _mulligan_layer != null and is_instance_valid(_mulligan_layer):
+		_mulligan_layer.hide_layer()
+	if _card_system != null:
+		_card_system.rng_seed = card_rng_seed
+		_card_system.reset_match(first_owner)
+		_card_system.confirm_mulligan(0)
+		_card_system.confirm_mulligan(1)
+	_mulligan_active = false
+	_card_animating = false
+	_pending_player_hide = 0
+	_pending_enemy_hide = 0
+	_suppress_card_refresh = false
+	_sync_ui_lock()
+	_refresh_card_ui()
+
+
+## 某方回合开始的抽牌（从 CardSystem 拿结果，非无头下播动效）。
+func _draw_for_turn(owner_id: int) -> void:
+	if _card_system == null:
+		return
+	_suppress_card_refresh = true
+	var results: Array = _card_system.draw_cards(owner_id, CardSystem.DRAW_PER_TURN)
+	_suppress_card_refresh = false
+	if _anim_instant():
+		_pending_player_hide = 0
+		_pending_enemy_hide = 0
+		_refresh_card_ui()
+		return
+	if owner_id == 0:
+		_play_player_draw_animation(results)
+	else:
+		_play_enemy_draw_animation(results)
+
+
+## 我方抽牌演出（D 2026-12-23 改）：
+##   a) 预览动画播放前先把手牌计数/布局更新（末尾新卡控件隐藏但占位）→ 引发扇形排布微调；
+##   b) 仿照开局选牌入场：一张一张地抽 —— 每张在 **4 号位**（选牌期预览位 4）以预览规格出现
+##      （从右侧画外飞入 + 卡背翻卡面），停 0.5s 后飞向手牌区最右侧；burn / fatigue 结果在 4 号位烧毁。
+func _play_player_draw_animation(results: Array) -> void:
+	if results.is_empty() or _card_preview_layer == null \
+			or not is_instance_valid(_card_preview_layer):
+		_refresh_card_ui()
+		return
+	_card_animating = true
+	_sync_ui_lock()
+	_hover_card_cost = 0
+	_refresh_mana_highlight()
+	var hand_new := 0
+	for r in results:
+		if r["outcome"] == &"hand":
+			hand_new += 1
+	# a) 动画前先更新"计数器"：手牌按最终数量排好（新卡先隐藏）→ 现有手牌立刻扇形微调
+	_pending_player_hide = hand_new
+	_refresh_card_ui()
+	var total_hand: int = _card_system.hand[0].size()
+	var next_new_idx: int = total_hand - hand_new
+	var preview_center := Vector2(MulliganLayer.SLOT_XS[3], MulliganLayer.SLOT_Y) # 4 号位
+	var cw := CardWidget.CARD_W
+	var ch := CardWidget.CARD_H
+	for r in results:
+		# 1) 仿开局入场：从右侧画外飞入 4 号位，卡背翻卡面 + 轻微扭转
+		var w: CardWidget = _card_preview_layer.spawn_preview(
+				r["card"], MulliganLayer.FLY_IN_FROM, CardWidget.PREVIEW_SCALE)
+		w.set_flip_angle(180.0)
+		w.rotation = deg_to_rad(14.0)
+		var fly := _card_preview_layer.create_tween().set_parallel(true)
+		fly.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		fly.tween_property(w, "position", preview_center - Vector2(cw, ch) * 0.5, card_fly_sec)
+		fly.tween_property(w, "rotation", 0.0, card_fly_sec)
+		fly.tween_method(w.set_flip_angle, 180.0, 0.0, card_fly_sec)
+		await fly.finished
+		w.clear_flip()
+		await get_tree().create_timer(draw_preview_hold_sec).timeout
+		if r["outcome"] == &"hand":
+			# 2) 归位：飞到该卡在手牌区的新槽位（最右侧那一批，按抽牌顺序从左到右）
+			var target: Vector2 = preview_center
+			if _hand_view != null and is_instance_valid(_hand_view):
+				target = _hand_view.slot_center_global(next_new_idx, total_hand)
+			next_new_idx += 1
+			_card_preview_layer.move_to(w, target, 1.0, card_fly_sec)
+			await get_tree().create_timer(card_fly_sec + 0.02).timeout
+			if is_instance_valid(w):
+				w.queue_free()
+			# 这张落位：把隐藏的对应手牌控件显形（不重建、无刷新）
+			_pending_player_hide = maxi(_pending_player_hide - 1, 0)
+			_refresh_card_ui()
+		else:
+			# 溢出/疲劳：在 4 号位完成预览后烧毁，不进手牌区
+			_card_preview_layer.burn_card(w, 0.6)
+			await get_tree().create_timer(0.65).timeout
+			if is_instance_valid(w):
+				w.queue_free()
+	_pending_player_hide = 0
+	_card_animating = false
+	_sync_ui_lock()
+	_refresh_card_ui()
+
+
+## 敌方抽牌（D）：不经过屏幕正中；牌背从屏幕右侧偏上画外飞入敌方手牌区。
+func _play_enemy_draw_animation(results: Array) -> void:
+	if results.is_empty() or _card_preview_layer == null 			or not is_instance_valid(_card_preview_layer):
+		_refresh_card_ui()
+		return
+	var n_hand := 0
+	for r in results:
+		if r["outcome"] == &"hand":
+			n_hand += 1
+	if n_hand <= 0:
+		_refresh_card_ui()
+		return
+	_card_animating = true
+	_sync_ui_lock()
+	_pending_enemy_hide = n_hand
+	_refresh_card_ui()
+	var total: int = _card_system.hand[1].size()
+	var start_idx := total - n_hand
+	var temps: Array = []
+	for i in n_hand:
+		var target := Vector2(1000.0, 640.0)
+		if _enemy_hand_view != null and is_instance_valid(_enemy_hand_view):
+			target = _enemy_hand_view.back_center_global(start_idx + i, total)
+		var tr: TextureRect = _card_preview_layer.spawn_back(enemy_fly_in_from)
+		_card_preview_layer.move_to(tr, target, 1.0, card_fly_sec)
+		temps.append(tr)
+	await get_tree().create_timer(card_fly_sec + 0.05).timeout
+	for t in temps:
+		if t != null and is_instance_valid(t):
+			t.queue_free()
+	_pending_enemy_hide = 0
+	_card_animating = false
+	_sync_ui_lock()
+	_refresh_card_ui()
+
+
+## 把一张牌装载到一枚角色上（专属卡 / 构筑，后续 C 切片；本期不做）。
 func load_card(_card: Variant, _piece: Node) -> bool:
 	push_warning("GameFlow.load_card 尚未实现，见 design/30-card/PRD.md")
 	return false
@@ -1169,7 +1648,7 @@ func _on_piece_launched(piece: Node) -> void:
 		launch_available[body.owner_id] = false # **只关出手那一方**的边锁，另一方的原样
 	_launched_this_phase = true
 	_actor = piece as Node2D # 它成为本回合的行动角色，只有它能造成伤害
-	_refresh_active_skill_highlight() # 出手后本回合不能再发动主动技（悬停蓝光跟着收掉）
+	_refresh_mana_highlight() # 出手后本回合不能再发动主动技（悬停蓝光跟着收掉）
 
 
 ## 合并按钮的唯一入口（2026-11-08）：

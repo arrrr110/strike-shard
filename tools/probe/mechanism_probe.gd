@@ -107,6 +107,8 @@ func _process(delta: float) -> bool:
 
 func _boot() -> void:
 	print("\n-- 开机 --")
+	# C4：跳过选牌期（强制我方先手；探针直接进入对局）
+	_flow.call("debug_skip_mulligan", 0)
 	var label := _scene.get_node_or_null("UI/Overlay/OwnerHp") as Label
 	var phase_label := _flow.get("_phase_label") as Label
 	_check(_camera != null, "ShakeCamera 在场景里")

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"inspire"
+display_name = "激励"
+description = "我方一名棋子攻击力 +5，直到本回合结束。"
+cost = 1
+kind = &"public"
+effect_id = &"buff_atk_turn"
+effect_params = {
+"amount": 5
+}
+target_rule = &"ally_piece"
+presentation_key = &""

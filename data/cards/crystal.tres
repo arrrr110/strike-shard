@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"crystal"
+display_name = "水晶牌"
+description = "占位：后手补偿牌（效果待定）。"
+cost = 0
+kind = &"special"
+effect_id = &"crystal"
+effect_params = {}
+presentation_key = &""

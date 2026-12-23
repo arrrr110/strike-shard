@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"fatigue"
+display_name = "疲劳"
+description = "牌库已抽尽：对归属方造成递增伤害。"
+cost = 0
+kind = &"special"
+effect_id = &"fatigue"
+effect_params = {}
+presentation_key = &"fatigue"

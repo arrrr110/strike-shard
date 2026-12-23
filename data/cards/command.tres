@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"command"
+display_name = "号令"
+description = "下一次 ZOC 结算伤害 ×2。"
+cost = 2
+kind = &"public"
+effect_id = &"zoc_multiplier"
+effect_params = {
+"multiplier": 2
+}
+presentation_key = &""

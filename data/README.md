@@ -18,11 +18,13 @@
 | `assets/fonts/` | 实际使用的字体：`BelweGotisch-VGRB.ttf`（只取数字） | `assets/icons/stat_number_label_settings.tres` |
 | `assets/icons/` | 数值图标 `icon_attack_coin.png` / `icon_hp_drop.png`，以及数字样式 `stat_number_label_settings.tres`（Belwe Gotisch、字号、描边；`player.tscn` / `mob.tscn` 的 `value` Label 共用） | `player.tscn`、`mob.tscn` |
 | `assets/effects/` | 结算特效水平条带序列帧：`slash_{fire,water,ultimate,double_wind,lightning,poisonous}.png`（6 款刀光，默认用 ultimate）、`explosion.png`（9 帧爆炸）。帧数/单帧尺寸见下表；裁切规则与复现见 `tools/cut_effects.py` | `scripts/vfx.gd`、`sences/main.tscn` 的 `Vfx` 节点 |
-| `assets/ui/` | UI 占位美术：`card_minion_4.png` / `emblem_key_2.png`（主动技叠图）、`rarity_6.png`（费用水晶-满 / 主动技费用角标）、`decor_small_6.png`（水晶-空）、`card_back_cover.png`（卡背）、`card_face_placeholder.png`（手牌卡面占位）、`decor_big_5.png`（牌库叠图）、`banner_carved_3slides.png`（日志底板）、`button_blue_9slides.png`（日志条目底）、`button_blue_3slides.png`（发射按钮图标）、`icon_fire_slash.png`（日志条目图标）、`icon_regular_02.png`（设置按钮图标） | `sences/main.tscn`（2026-12-21 用户配置的占位） |
+| `assets/ui/` | UI 占位美术：`card_minion_4.png` / `emblem_key_2.png`（主动技叠图）、`rarity_6.png`（费用水晶-满 / 主动技费用角标）、`decor_small_6.png`（水晶-空）、`card_back_cover.png`（卡背）、`card_face_placeholder.png`（手牌卡面占位）、`decor_big_5.png`（牌库叠图）、`banner_carved_3slides.png`（日志底板）、`button_blue_9slides.png`（日志条目底）、`button_blue_3slides.png`（发射按钮图标）、`icon_fire_slash.png`（日志条目图标）、`icon_regular_02.png`（设置按钮图标）、`dissolve_noise.png`（C4 烧毁溶解噪声，128² 可复现生成） | `sences/main.tscn` / `scripts/card/card_preview_layer.gd` |
 | `characters/` | `CharacterDef`：`<id>.tres`，id = 文件名 | `character_pool.tres`、`battle_setup.gd` |
 | `characters/visuals/` | 角色立绘 `<id>.png` + 对应 `SpriteFrames` `<id>.tres` | `characters/<id>.tres`、`player.tscn` / `mob.tscn` |
 | `rosters/` | 卡组构筑测试数据 `debug_roster.tres`（`RosterDef` / `BuildSlot`） | `battle_setup.gd` |
 | `character_pool.tres` | 角色对象映射表（id → `CharacterDef`） | `battle_setup.gd` |
+| `cards/`、`card_pool.tres` | 临时公共卡 `CardDef`（7 张）+ 特殊占位卡 `crystal.tres` / `fatigue.tres`（C4）与卡池 | `scripts/card/card_system.gd`（经 GameFlow） |
+| `decks/` | C2 临时牌库 `DeckDef`（`debug_deck.tres`，16 张 id） | 同上 |
 
 `.import` / `.uid` 是 Godot 生成物，跟资源一起入库，不要手改。
 

@@ -91,6 +91,9 @@ func _process(delta: float) -> void:
 
 	if p != GameFlow.Phase.ENEMY_TURN or not _armed:
 		return
+	# 选牌期 / 卡牌动效期间（如回合开始的抽牌预览）：不思考、不计时（timer 冻结）
+	if _flow.is_ui_locked():
+		return
 	if not _flow.board_is_resting() or _flow.is_presenting():
 		return # 场上还有球在飞，或表现（抖动；碰撞暂停默认关）还没播完
 

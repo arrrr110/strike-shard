@@ -26,6 +26,9 @@
 [ext_resource type="Texture2D" uid="uid://bu8bmwuc7two2" path="res://data/assets/ui/icon_fire_slash.png" id="12_52x8f"]
 [ext_resource type="Texture2D" uid="uid://bi0488iduta0d" path="res://data/assets/ui/icon_regular_02.png" id="12_ijfao"]
 [ext_resource type="Script" uid="uid://dipcygyoqb4lr" path="res://scripts/mana_hud.gd" id="13_manahud"]
+[ext_resource type="Script" uid="uid://qdpu8xeax4lg" path="res://scripts/card/hand_view.gd" id="14_handview"]
+[ext_resource type="Script" uid="uid://dxo3xip5wrc5g" path="res://scripts/card/card_preview_layer.gd" id="15_cardfx"]
+[ext_resource type="Script" uid="uid://dj455438l35xd" path="res://scripts/card/mulligan_layer.gd" id="16_mulligan"]
 
 [sub_resource type="FontVariation" id="FontVariation_517ou"]
 
@@ -129,20 +132,8 @@ offset_top = 12.0
 offset_right = 628.0
 offset_bottom = 96.0
 mouse_filter = 2
-
-[node name="Placeholder" type="Label" parent="UI/EnemyHud/EnemyHand" unique_id=1367839023]
-modulate = Color(1, 1, 1, 0.4)
-layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "敌方手牌（仅牌背）"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Sprite2D" type="Sprite2D" parent="UI/EnemyHud/EnemyHand" unique_id=1647632659]
-position = Vector2(300, 65)
-scale = Vector2(0.1, 0.1)
-texture = ExtResource("7_e42fx")
+script = ExtResource("14_handview")
+show_backs = true
 
 [node name="EnemyMana" type="Control" parent="UI/EnemyHud" unique_id=447449482]
 anchors_preset = 0
@@ -342,20 +333,8 @@ offset_top = 4.0
 offset_right = 920.0
 offset_bottom = 156.0
 mouse_filter = 2
-
-[node name="Placeholder" type="Label" parent="UI/PlayerHud/Hand" unique_id=848711978]
-modulate = Color(1, 1, 1, 0.4)
-layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "手牌区"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Sprite2D" type="Sprite2D" parent="UI/PlayerHud/Hand" unique_id=1293180079]
-position = Vector2(300, 80)
-scale = Vector2(0.1, 0.1)
-texture = ExtResource("9_e42fx")
+script = ExtResource("14_handview")
+row_gap_px = -18.0
 
 [node name="PlayerMana" type="Control" parent="UI/PlayerHud" unique_id=43824056]
 anchors_preset = 0
@@ -479,6 +458,18 @@ texture = ExtResource("5_db7pr")
 position = Vector2(340, 40)
 scale = Vector2(0.2, 0.2)
 texture = ExtResource("5_db7pr")
+
+[node name="Sprite2D" type="Sprite2D" parent="UI/PlayerHud" unique_id=1052749922]
+visible = false
+position = Vector2(390.99997, -245.99998)
+scale = Vector2(0.2, 0.2)
+texture = ExtResource("9_e42fx")
+
+[node name="Sprite2D2" type="Sprite2D" parent="UI/PlayerHud" unique_id=359189224]
+visible = false
+position = Vector2(469.2, 100)
+scale = Vector2(0.1, 0.1)
+texture = ExtResource("9_e42fx")
 
 [node name="LogPanel" type="Control" parent="UI" unique_id=1826423379]
 layout_mode = 3
@@ -676,7 +667,6 @@ offset_right = 320.0
 offset_bottom = 204.0
 text = "投降"
 
-
 [node name="ResetButton" type="Button" parent="UI/SettingsPopup" unique_id=1807955967]
 layout_mode = 0
 offset_left = 80.0
@@ -724,6 +714,24 @@ offset_left = 8.0
 offset_top = 690.0
 offset_right = 400.0
 offset_bottom = 714.0
+
+[node name="CardPreviewLayer" type="Control" parent="UI" unique_id=775500304]
+z_index = 90
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+script = ExtResource("15_cardfx")
+
+[node name="MulliganLayer" type="Control" parent="UI" unique_id=817782495]
+visible = false
+z_index = 100
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+script = ExtResource("16_mulligan")
 
 [node name="ShakeCamera" type="Camera2D" parent="." unique_id=1227630737]
 position = Vector2(360, 240)

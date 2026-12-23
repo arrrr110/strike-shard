@@ -64,6 +64,7 @@ func _go(p: int, from: int) -> void:
 
 
 func _run() -> void:
+	_flow.call("debug_skip_mulligan", 0) # C4：跳过选牌期，解锁操作许可
 	if _player_mana == null or _enemy_mana == null:
 		_check(false, "UI/PlayerHud/PlayerMana 与 UI/EnemyHud/EnemyMana 在场景里")
 		return

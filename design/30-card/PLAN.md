@@ -1,6 +1,6 @@
 # 卡牌系统 开发计划
 
-> 模块：`30-card` ｜ 状态：**C1 容器骨架已搭（待用户编辑器验布局）** ｜ 创建/最近修订：2026-12-21
+> 模块：`30-card` ｜ 状态：**C4 动效第一版已实装（2026-12-23）；C3 卡牌效果/目标选择仍是后续** ｜ 创建/最近修订：2026-12-23
 > 需求见 [PRD.md](PRD.md) ｜ 工程约定见 [游戏工程架构设计](../游戏工程架构设计.md)（设计储备）
 > 技能语义见 [35-skill](../35-skill/PRD.md)（本期不接）
 >
@@ -204,7 +204,16 @@ UI (CanvasLayer)
       （当前无效果、只扣费）；我方 `ActiveSkill` 按钮可点 + hover 蓝光（最新 N 颗可用水晶，`ManaHud.set_highlight_count`
       复用 `aura.gdshader`）；敌方按钮置灰，`EnemyBot.should_use_active_skill()` 占位决策（费用够则敌方回合发动一次）；
       `mana_probe` 覆盖。
-- [ ] `CardDef` / `CardPool` / `DeckDef` + 6–8 张临时卡 `.tres` + 临时牌库。
+- [x] `CardDef` / `CardPool` / `DeckDef` + 7 张临时卡 `data/cards/*.tres` + `data/card_pool.tres` + `data/decks/debug_deck.tres`（2026-12-22）
+- [x] `CardSystem`（`scripts/card/card_system.gd`）：牌库/手牌/弃牌/疲劳、种子洗牌（Fisher-Yates + 注入 RNG）、
+      起手 3 / 每回合抽 1 / 手牌上限 8 / 牌库空 → 疲劳 1,2,3…（发 `fatigue_damage` → GameFlow 扣 owner_hp）
+- [x] `GameFlow.play_card(hand_index)`：行动窗口/费用校验 → 移出手牌进弃牌 → `spend_mana` → `_resolve_card_effect` 空壳；
+      `_on_card_fatigue_damage` 落归属方血量并查胜负；`reset_match` 复位牌库/手牌/弃牌/疲劳
+- [x] 手牌 UI：`scripts/card/hand_view.gd`（挂 `PlayerHud/Hand` 与 `EnemyHud/EnemyHand`，敌方 `show_backs=true`
+      只画牌背）+ `scripts/card/card_widget.gd` + `sences/card_widget.tscn`（占位卡面：卡图 + 费用/名称/描述 Label）；
+      牌库剩余数字写入 `RightPanel/{Player,Enemy}Deck/Count`；手牌 hover 复用蓝光高亮（`GameFlow._refresh_mana_highlight`）
+- [x] `tools/probe/card_probe.gd` 进默认回归（数据/起手/确定性/回合抽牌/悬停蓝光/出牌扣费/门槛/上限/疲劳/reset）
+- [ ] **C3 接**：`_resolve_card_effect` 效果注册表 + 指向型目标选择（`CardDef.target_rule` / `effect_id` 已备好）
 - [ ] `CardSystem` 状态机（牌库、手牌、弃牌、费用、抽牌、洗牌用种子 RNG）。
 - [ ] 回合开始钩子（owner 参数化）：费用增长刷新 + 抽 1。
 - [ ] `GameFlow.play_card()` 壳：合法性、扣费、移牌、占位效果出口、`reset_match` 复位。
@@ -282,6 +291,10 @@ UI (CanvasLayer)
 ---
 
 ## C4：微调卡牌动态效果，丝滑体验
+
+> **需求与拍板见 [ANIM.md](ANIM.md)（2026-12-23，A–D 四段动效 + Q1–Q8 已拍板 + 第一版实现清单）**：选牌期入场/换牌、
+> 手牌悬停预览、回合开始抽牌演出；结合参考项目 `Godot4-Fake3D-Card-Game-UI-Demo` 的 fake3d 倾斜、
+> 可打断 Tween、扇形曲线、阴影/高光手法（只借表现，不搬其状态机/拖拽）。
 
 只做手感与动效，不加规则。全部时长 / 曲线 / 缩放做成导出参数，最终由用户在编辑器里定。
 

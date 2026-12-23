@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"strike"
+display_name = "斩击"
+description = "对一名敌方棋子造成 10 点伤害。"
+cost = 1
+kind = &"public"
+effect_id = &"damage"
+effect_params = {
+"amount": 10
+}
+target_rule = &"enemy_piece"
+presentation_key = &""

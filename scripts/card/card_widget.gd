@@ -1,0 +1,175 @@
+class_name CardWidget
+extends Button
+
+## 手牌卡面控件（C2 占位美术；C4 2026-12-23 修订：尺寸 / 悬停预览 / 翻转）。
+## 根是 Button（BaseButton）——`TurnController._input` 只跳过 BaseButton 上的点击，所以点卡牌不会穿透点到棋盘。
+## 尺寸：手牌 = 贴图原生 1062×1471 的 0.1 倍（106×147）；预览 = 0.2 倍（212×294，PREVIEW_SCALE = 2.0）。
+## 悬停：只放大到预览规格（C），**不做假 3D 扭转**；假 3D 翻转（卡背↔卡面）只在飞入/飞出时用
+## （`set_flip_angle` / `clear_flip`，由 MulliganLayer / CardPreviewLayer 驱动）。
+
+const CARD_W := 106.0
+const CARD_H := 147.0
+## 预览规格 = 手牌 × 2.0（106×147 → 212×294 ≈ 贴图 0.2 倍，参考 PlayerHud 下的参考节点）
+const PREVIEW_SCALE := 2.0
+const FLIP_FOV := 60.0
+const FAKE3D_SHADER := preload("res://shaders/card_fake3d.gdshader")
+const CARD_BACK_TEX := preload("res://data/assets/ui/card_back_cover.png")
+
+@onready var _visual: Control = get_node_or_null("Visual") as Control
+@onready var _art: TextureRect = get_node_or_null("Visual/Art") as TextureRect
+@onready var _cost: Label = get_node_or_null("Visual/Cost") as Label
+@onready var _name: Label = get_node_or_null("Visual/Name") as Label
+@onready var _desc: Label = get_node_or_null("Visual/Desc") as Label
+
+var card: CardDef = null
+var hand_index: int = -1
+
+## 手牌悬停 → 放大到预览规格（C）。选牌期预览 / 抽牌预览里关掉。
+@export var hover_preview_enabled: bool = true
+## 是否允许被 HandView 抓取拖拽（选牌期预览 / 抽牌预览卡置 false；2026-12-23 抓牌丢棋盘）
+@export var drag_by_mouse_enabled: bool = true
+
+var _back: TextureRect = null
+var _mat_face: ShaderMaterial = null
+var _mat_back: ShaderMaterial = null
+## 只在「自己确实做过悬停放大」时才允许鼠标离开时复原 scale=1 ——
+## 选牌期/抽牌预览里的卡是外部设成预览 scale 的，hover_preview_enabled=false，
+## 鼠标划过再离开不能把它们的 scale 抹成 1（真机 bug：hover cover 离开后预览卡缩小）。
+var _hover_scale_active := false
+## 正在被拖拽（抓取中不做悬停预览放大）
+var _drag_visual := false
+
+
+func _ready() -> void:
+	# 根节点旋转（手牌扇形）仍绕底边中点；悬停放大改由 Visual 自己绕同一点缩放（下面一行）。
+	# 不设根 pivot 的话扇形会绕左上角转（Visual 重构时丢过一次）。
+	pivot_offset = Vector2(CARD_W * 0.5, CARD_H)
+	if _visual != null:
+		_visual.pivot_offset = Vector2(CARD_W * 0.5, CARD_H) # 底边中点：向上放大不遮指针
+	# 背面（翻转时由 shader 的 cull_back 与正面二选一显示）；挂在 Visual 下跟它一起缩放
+	_back = TextureRect.new()
+	_back.texture = CARD_BACK_TEX
+	_back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_back.stretch_mode = TextureRect.STRETCH_SCALE
+	_back.anchor_right = 1.0
+	_back.anchor_bottom = 1.0
+	_back.offset_left = 0.0
+	_back.offset_top = 0.0
+	_back.offset_right = 0.0
+	_back.offset_bottom = 0.0
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back.visible = false
+	if _visual != null:
+		_visual.add_child(_back)
+	else:
+		add_child(_back)
+	mouse_entered.connect(_on_self_mouse_entered)
+	mouse_exited.connect(_on_self_mouse_exited)
+
+
+func setup(def: CardDef, index: int) -> void:
+	card = def
+	hand_index = index
+	if def == null:
+		return
+	if _cost != null:
+		_cost.text = str(def.cost)
+	if _name != null:
+		_name.text = def.display_name
+	if _desc != null:
+		_desc.text = def.description
+	if _art != null and def.art != null:
+		_art.texture = def.art
+
+
+# ---------- 翻转（卡背 ↔ 卡面；只在飞入/飞出时用）----------
+
+## 设置翻转角（0° = 正面；180° = 背面）。会临时给正面/背面挂 fake3d 材质。
+func set_flip_angle(deg: float) -> void:
+	if _back == null or _art == null:
+		return
+	if _mat_face == null:
+		_mat_face = _make_flip_mat()
+		_mat_back = _make_flip_mat()
+		_art.material = _mat_face
+		_back.material = _mat_back
+	_back.visible = true
+	_mat_face.set_shader_parameter(&"y_rot", deg)
+	_mat_back.set_shader_parameter(&"y_rot", deg - 180.0)
+	var front: bool = absf(wrapf(deg, -180.0, 180.0)) < 90.0
+	for lbl in [_cost, _name, _desc]:
+		if lbl != null:
+			(lbl as Label).visible = front
+
+
+## 结束翻转：恢复普通渲染（去掉 shader 材质、隐藏背面、显示文字）。
+func clear_flip() -> void:
+	if _art != null:
+		_art.material = null
+	if _back != null:
+		_back.visible = false
+		_back.material = null
+	_mat_face = null
+	_mat_back = null
+	for lbl in [_cost, _name, _desc]:
+		if lbl != null:
+			(lbl as Label).visible = true
+
+
+func _make_flip_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FAKE3D_SHADER
+	m.set_shader_parameter(&"fov", FLIP_FOV)
+	m.set_shader_parameter(&"x_rot", 0.0)
+	m.set_shader_parameter(&"y_rot", 0.0)
+	m.set_shader_parameter(&"cull_back", true)
+	m.set_shader_parameter(&"rect_size", Vector2(CARD_W, CARD_H))
+	return m
+
+
+# ---------- 悬停预览（C：只放大，不做扭转）----------
+
+func _on_self_mouse_entered() -> void:
+	if not hover_preview_enabled or _visual == null or _drag_visual:
+		return
+	_hover_scale_active = true
+	z_index = 50 # 高于其他手牌；预览层 / 选牌层是 90/100，仍在其下
+	# 2026-12-23 用户要求：悬停直接跳变到预览规格，不做缩放过渡。
+	# **只缩放内部 Visual**（根 Button 保持原始 106×147）→ 鼠标判定区域始终是卡牌区里的原槽位：
+	# 鼠标超出原卡（哪怕还在放大的预览图上）就立即结束预览。
+	_visual.pivot_offset = Vector2(CARD_W * 0.5, CARD_H)
+	# 预览卡正角度展示：抵消手牌扇形的 root.rotation（等比缩放与旋转可交换，副产物仍是正放大的卡）
+	_visual.rotation = -rotation
+	_visual.scale = Vector2(PREVIEW_SCALE, PREVIEW_SCALE)
+
+
+func _on_self_mouse_exited() -> void:
+	if _drag_visual:
+		return
+	if not _hover_scale_active or _visual == null:
+		return # 不是我们自己放大起来的（选牌期/预览卡）→ 不碰 scale
+	_hover_scale_active = false
+	_visual.scale = Vector2.ONE # 鼠标移开：瞬间恢复（C 需求）
+	_visual.rotation = 0.0
+	z_index = 0
+
+
+## 开始被拖拽（HandView 调用）：取消悬停放大（抓取时不预览、不放大），拖拽期间不响应 hover。
+func begin_drag_visual() -> void:
+	_drag_visual = true
+	_hover_scale_active = false
+	if _visual != null:
+		_visual.scale = Vector2.ONE
+		_visual.rotation = 0.0
+
+
+## 结束拖拽（归还手牌或丢入棋盘后）。
+func end_drag_visual() -> void:
+	_drag_visual = false
+
+
+## 给“烧毁”用：先结束翻转，再换掉 Art 的材质；labels 交给调用方淡出。
+func swap_art_material(mat: Material) -> void:
+	clear_flip()
+	if _art != null:
+		_art.material = mat

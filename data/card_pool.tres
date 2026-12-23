@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardPool" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/card_pool.gd" id="1_pool"]
+[ext_resource type="Script" path="res://scripts/card/card_def.gd" id="2_def"]
+[ext_resource type="Resource" path="res://data/cards/strike.tres" id="3_strike"]
+[ext_resource type="Resource" path="res://data/cards/spark.tres" id="4_spark"]
+[ext_resource type="Resource" path="res://data/cards/inspire.tres" id="5_inspire"]
+[ext_resource type="Resource" path="res://data/cards/mend.tres" id="6_mend"]
+[ext_resource type="Resource" path="res://data/cards/volley.tres" id="7_volley"]
+[ext_resource type="Resource" path="res://data/cards/insight.tres" id="8_insight"]
+[ext_resource type="Resource" path="res://data/cards/command.tres" id="9_command"]
+[ext_resource type="Resource" path="res://data/cards/crystal.tres" id="10_crystal"]
+[ext_resource type="Resource" path="res://data/cards/fatigue.tres" id="11_fatigue"]
+
+[resource]
+script = ExtResource("1_pool")
+cards = Array[ExtResource("2_def")]([ExtResource("3_strike"), ExtResource("4_spark"), ExtResource("5_inspire"), ExtResource("6_mend"), ExtResource("7_volley"), ExtResource("8_insight"), ExtResource("9_command"), ExtResource("10_crystal"), ExtResource("11_fatigue")])

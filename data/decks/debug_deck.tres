@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="DeckDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/card/deck_def.gd" id="1_deck"]
+
+[resource]
+script = ExtResource("1_deck")
+card_ids = Array[StringName]([&"strike", &"strike", &"strike", &"spark", &"spark", &"inspire", &"inspire", &"mend", &"mend", &"volley", &"volley", &"insight", &"insight", &"insight", &"command", &"command"])

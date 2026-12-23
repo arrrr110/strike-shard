@@ -25,6 +25,7 @@ var _foes: Array = []
 var _actor: RigidBody2D = null
 var _actor_pos := Vector2.ZERO
 var _hover_point := Vector2.ZERO
+var _skipped_mulligan := false
 
 
 func _initialize() -> void:
@@ -54,6 +55,9 @@ func _enter(s: int) -> void:
 func _advance() -> bool:
 	match _step:
 		0:
+			if not _skipped_mulligan:
+				_skipped_mulligan = true
+				_flow.call("debug_skip_mulligan", 0) # C4：跳过选牌期（强制我方先手）
 			if _flow.phase != 1 or not bool(_flow.call("can_operate_pieces")):
 				if _now - _step_at > 10.0:
 					_check(false, "10 秒内没进可操作的 PLAYER_TURN（阶段 %d）" % int(_flow.phase))
