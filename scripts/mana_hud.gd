@@ -10,22 +10,33 @@ extends Control
 ##     下个自己回合开始（mana 刷新回 mana_max）蒙版全部隐藏 = 充能完毕。
 ## 后期动效（涨水晶脉冲 / 消耗反馈）监听 `GameFlow.mana_changed` 在本节点上叠加即可，不用改显隐规则。
 ##
-## 悬停高亮（2026-12-22）：`set_highlight_count(N)` 把「最新 N 个正常可用的 filled 水晶」描蓝边
-## （复用棋子的 aura 轮廓 shader，aura_width 0/正值开关）；可用水晶 < N 时一个都不高亮。
+## 悬停高亮（2026-12-22；2026-12-23 改成标准型菱形辉光）：
+## `set_highlight_count(N)` 把「最新 N 个正常可用的 filled 水晶」点亮成**蓝色菱形辉光**
+## （`ShapeGlow` + `shaders/shape_glow.gdshader`：硬边 + 渐隐光晕 + 扩散环 + 呼吸）。
+## 可用水晶 < N 时一个都不亮；已消耗 / 未解锁的永远不参与。蓝 = 费用联动（GlowPalette.COST）。
 
 const SLOT_COUNT := 10
-const AURA_SHADER := preload("res://shaders/aura.gdshader")
+## 菱形几何（贴图像素；量自 rarity_6.png 197×197 的不透明区 x 31..161 / y 30..160）：
+## 半宽高 65，中心相对贴图中心 (98.5, 98.5) 偏 (-2.5, -3.5)。
+## 水晶贴图换了只改这两个常量。
+const DIAMOND_CENTER := Vector2(-2.5, -3.5)
+const DIAMOND_HALF := Vector2(65.0, 65.0)
 
 ## 已消耗水晶的蒙版颜色（黑色半透明；Inspector 可调）
 @export var spent_mask_color: Color = Color(0.0, 0.0, 0.0, 0.6)
-## 悬停「主动技」时的高亮颜色与描边宽（贴图像素；rarity_6 贴图 197px，缩 0.2 后 12 ≈ 2.4px）
-@export var highlight_color: Color = Color(0.35, 0.65, 1.0, 1.0)
-@export var highlight_width: float = 12.0
+
+@export_group("悬停高亮（菱形辉光）")
+## 悬停卡牌 / 主动技时，被点亮的最新 N 颗可用水晶的辉光色（蓝 = 费用联动）
+@export var highlight_color: Color = GlowPalette.COST
+## 硬边宽（贴图像素；水晶缩 0.2 → 10 ≈ 屏上 2px）
+@export var highlight_edge_width: float = 10.0
+## 光晕渐隐宽（贴图像素；30 ≈ 屏上 6px）
+@export var highlight_halo_width: float = 30.0
 
 var _filled: Array[Node2D] = []
 var _empty: Array[Node2D] = []
 var _masks: Array[ColorRect] = []
-var _materials: Array[ShaderMaterial] = []
+var _glows: Array[ShapeGlow] = []
 var _collected := false
 var _mana := 0
 var _mana_max := 0
@@ -41,21 +52,30 @@ func _collect() -> void:
 	_filled.clear()
 	_empty.clear()
 	_masks.clear()
-	_materials.clear()
+	_glows.clear()
 	for i in SLOT_COUNT:
 		var n := i + 1
 		var f := get_node_or_null("filled%d" % n) as Sprite2D
 		var e := get_node_or_null("empty%d" % n) as Sprite2D
 		_filled.append(f)
 		_empty.append(e)
-		var mat: ShaderMaterial = null
+		var glow: ShapeGlow = null
 		if f != null:
-			mat = ShaderMaterial.new()
-			mat.shader = AURA_SHADER
-			mat.set_shader_parameter(&"aura_color", highlight_color)
-			mat.set_shader_parameter(&"aura_width", 0.0)
-			f.material = mat
-		_materials.append(mat)
+			glow = ShapeGlow.new()
+			glow.name = "Glow"
+			glow.shape = ShapeGlow.Shape.DIAMOND
+			glow.edge_width = highlight_edge_width
+			glow.halo_width = highlight_halo_width
+			glow.halo_strength = 0.55
+			glow.ring_strength = 0.5
+			glow.ring_half_width = 6.0 # 贴图像素 → 屏上 ~1.2px
+			glow.pulse_speed = 0.7
+			glow.pulse_depth = 0.35
+			glow.show_behind_parent = true # 垫在水晶贴图下面
+			f.add_child(glow) # 子节点局部坐标 = 贴图像素（父级 scale 0.2 跟着走）
+			glow.fit_around(DIAMOND_CENTER, DIAMOND_HALF)
+			glow.set_glow_color(highlight_color)
+		_glows.append(glow)
 		var mask: ColorRect = null
 		if f != null:
 			mask = f.get_node_or_null("SpentMask") as ColorRect
@@ -96,7 +116,7 @@ func set_values(mana: int, mana_max: int) -> void:
 	_apply_highlight()
 
 
-## 高亮「最新 N 个正常可用的 filled 水晶」（发蓝）。count = 0 关闭。
+## 高亮「最新 N 个正常可用的 filled 水晶」（蓝色菱形辉光）。count = 0 关闭。
 ## 可用水晶（mana）< N 时一个都不高亮；已消耗/未解锁的永远不参与。
 func set_highlight_count(count: int) -> void:
 	_highlight_count = maxi(count, 0)
@@ -109,8 +129,12 @@ func _apply_highlight() -> void:
 	var lo := _mana - count + 1 # 含：最新 N 个可用 = [mana-count+1 .. mana]
 	var hi := _mana
 	for i in SLOT_COUNT:
-		if _materials[i] == null:
+		var glow := _glows[i]
+		if glow == null:
 			continue
 		var n := i + 1
 		var lit := can and n >= lo and n <= hi
-		_materials[i].set_shader_parameter(&"aura_width", highlight_width if lit else 0.0)
+		if lit:
+			glow.light(highlight_color)
+		else:
+			glow.set_lit(false)

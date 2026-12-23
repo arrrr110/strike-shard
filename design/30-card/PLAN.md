@@ -202,7 +202,8 @@ UI (CanvasLayer)
       `spend_mana`（已消耗→黑色半透明蒙版）、上限 `mana_cap=10`、`reset_match` 归零；`mana_probe.gd` 进默认回归。
 - [x] **主动技先行实装（2026-12-22）**：`active_skill_cost = 2`；`GameFlow.can_use_active_skill / use_active_skill`
       （当前无效果、只扣费）；我方 `ActiveSkill` 按钮可点 + hover 蓝光（最新 N 颗可用水晶，`ManaHud.set_highlight_count`
-      复用 `aura.gdshader`）；敌方按钮置灰，`EnemyBot.should_use_active_skill()` 占位决策（费用够则敌方回合发动一次）；
+      ~~复用 `aura.gdshader`~~ **2026-12-23 修订**：标准型菱形 `ShapeGlow` 蓝光 + 主动技按钮圆形绿光，见 [glow.md](../50-presentation/glow.md)）；
+      敌方按钮置灰，`EnemyBot.should_use_active_skill()` 占位决策（费用够则敌方回合发动一次）；
       `mana_probe` 覆盖。
 - [x] `CardDef` / `CardPool` / `DeckDef` + 7 张临时卡 `data/cards/*.tres` + `data/card_pool.tres` + `data/decks/debug_deck.tres`（2026-12-22）
 - [x] `CardSystem`（`scripts/card/card_system.gd`）：牌库/手牌/弃牌/疲劳、种子洗牌（Fisher-Yates + 注入 RNG）、
@@ -213,6 +214,9 @@ UI (CanvasLayer)
       只画牌背）+ `scripts/card/card_widget.gd` + `sences/card_widget.tscn`（占位卡面：卡图 + 费用/名称/描述 Label）；
       牌库剩余数字写入 `RightPanel/{Player,Enemy}Deck/Count`；手牌 hover 复用蓝光高亮（`GameFlow._refresh_mana_highlight`）
 - [x] `tools/probe/card_probe.gd` 进默认回归（数据/起手/确定性/回合抽牌/悬停蓝光/出牌扣费/门槛/上限/疲劳/reset）
+- [x] **标准型辉光接入（2026-12-23）**：`scripts/shape_glow.gd` + `shaders/shape_glow.gdshader` + `scripts/glow_palette.gd`；
+      卡牌圆角矩形（绿 = 可打出 / 黄 = 拖拽中）、我方主动技圆形（绿 = 可发动）、水晶菱形（蓝 = 悬停费用联动）；
+      探针 `mana_probe` / `card_probe` 覆盖；见 [glow.md](../50-presentation/glow.md)
 - [ ] **C3 接**：`_resolve_card_effect` 效果注册表 + 指向型目标选择（`CardDef.target_rule` / `effect_id` 已备好）
 - [ ] `CardSystem` 状态机（牌库、手牌、弃牌、费用、抽牌、洗牌用种子 RNG）。
 - [ ] 回合开始钩子（owner 参数化）：费用增长刷新 + 抽 1。

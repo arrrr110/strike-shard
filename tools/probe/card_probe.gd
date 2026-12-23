@@ -85,11 +85,8 @@ func _avatar_hp_text(owner_id: int) -> String:
 
 
 func _hl(n: int) -> bool:
-	var node := _scene.get_node_or_null("UI/PlayerHud/PlayerMana/filled%d" % n) as Sprite2D
-	if node == null or node.material == null:
-		return false
-	var w = node.material.get_shader_parameter(&"aura_width")
-	return w != null and float(w) > 0.0
+	var node := _scene.get_node_or_null("UI/PlayerHud/PlayerMana/filled%d/Glow" % n) as ShapeGlow
+	return node != null and node.is_lit()
 
 
 func _run() -> void:
@@ -217,9 +214,10 @@ func _run() -> void:
 	var sc1: Vector2 = _hand_view.call("slot_center_local", 1, 3)
 	var sc2: Vector2 = _hand_view.call("slot_center_local", 2, 3)
 	var gap: float = _hand_view.get("row_gap_px")
-	_check(is_equal_approx(gap, -9.0), "row_gap_px 默认 -9px（补偿贴图透明边，可见缝≈2px；实际 %.1f）" % gap)
+	# row_gap_px 是手感参数（用户在编辑器里调，2026-12-23 场景里是 -18）：探针只验排布按 gap 算，
+	# 不锁具体数值（见 constraints.md「手感以编辑器实测为准」）。
 	_check(absf((sc1.x - sc0.x) - (HandView.CARD_W + gap)) < 0.01 and absf(sc1.y - sc0.y) < 0.01,
-			"3 张及以下：row 间隔 = %.0fpx、同高" % gap)
+			"3 张及以下：row 间隔 = CARD_W + row_gap_px（%.1fpx）、同高" % gap)
 	_check(absf(sc1.x - float(_hand_view.size.x) * 0.5) < 0.01
 			and absf(sc1.y - float(_hand_view.size.y) * 0.5) < 0.01
 			and absf((sc0.x + sc2.x) * 0.5 - sc1.x) < 0.01,
@@ -254,6 +252,24 @@ func _run() -> void:
 			"扇形水平居中（左右对称）")
 	_check(fc0.y > _hand_view.call("slot_center_local", 0, 3).y - 30.0, "扇形整体在屏幕内（基线抬升）")
 	_check(not bool(_flow.get("_card_animating")), "headless：抽牌动效同步完成不锁")
+
+	print("\n-- 标准型辉光（2026-12-23）：手牌可打出（can_play_card）→ 绿；不可打出不亮 --")
+	var green_ok := true
+	var green_color_ok := true
+	for i in range(_cs.hand[0].size()):
+		var wg := _hand_view.get_child(i) as CardWidget
+		var can: bool = _flow.can_play_card(i)
+		if wg == null or wg.is_glowing() != can:
+			green_ok = false
+		if can and (wg == null or not wg.get_glow_color().is_equal_approx(GlowPalette.ACTIONABLE)):
+			green_color_ok = false
+	_check(green_ok, "手牌逐张：is_glowing() == can_play_card(i)（费用够 + 行动窗口）")
+	_check(green_color_ok, "可打出的牌亮绿光（GlowPalette.ACTIONABLE）")
+	var has_playable_check := false
+	for i in range(_cs.hand[0].size()):
+		if _flow.can_play_card(i):
+			has_playable_check = true
+	_check(has_playable_check, "此刻手牌里至少有一张可打出的牌（1 水晶手牌）")
 
 	print("\n-- 手牌悬停蓝光：最新 cost 颗可用水晶（我方行动回合）--")
 	var hover_idx := -1
@@ -304,6 +320,16 @@ func _run() -> void:
 
 	print("\n-- 出牌门槛：费用不足 / 非我方回合 → 拒绝且不扣牌 --")
 	_check(_flow.spend_mana(0, int(_flow.mana[0])) and int(_flow.mana[0]) == 0, "把余额花到 0")
+	# 0 水晶规则（2026-12-23 用户补充）：只有 0 费牌绿；有费用的牌不亮
+	var zero_ok := true
+	for i in range(_cs.hand[0].size()):
+		var wz := _hand_view.get_child(i) as CardWidget
+		var expect_zero: bool = _cs.hand[0][i].cost == 0 and bool(_flow.can_play_card(i))
+		if wz == null or wz.is_glowing() != expect_zero:
+			zero_ok = false
+		if expect_zero and not wz.get_glow_color().is_equal_approx(GlowPalette.ACTIONABLE):
+			zero_ok = false
+	_check(zero_ok, "水晶 0：只有 0 费牌亮绿光，有费用的牌不亮")
 	var expensive_idx := -1
 	var free_idx := -1
 	for i in range(_cs.hand[0].size()):
@@ -438,6 +464,8 @@ func _check_drag_drop() -> void:
 	widget.begin_drag_visual()
 	_check(hover_scaled and is_equal_approx(vis.scale.x, 1.0),
 			"a) 悬停放大过 → begin_drag_visual 抓取立刻回到 1×（不预览）")
+	_check(widget.is_glowing() and widget.get_glow_color().is_equal_approx(GlowPalette.SELECTED),
+			"抓取拖拽中：辉光变黄（GlowPalette.SELECTED，正在操作）")
 	widget.mouse_entered.emit()
 	_check(is_equal_approx(vis.scale.x, 1.0), "a) 拖拽期间 hover 不再放大")
 	_check(widget.drag_by_mouse_enabled, "手牌卡 drag_by_mouse_enabled = true（可抓）")
@@ -458,6 +486,13 @@ func _check_drag_drop() -> void:
 	_check(int(_flow.mana[0]) == mana_before - card.cost, "c) 丢入瞬间扣费 %d" % card.cost)
 	_check(int(_cs.deck[0].size()) == deck_before, "c) 牌库不变")
 	_check(_hand_count() == hand_before - 1, "c) 手牌区控件当场 -1（实际 %d）" % _hand_count())
+	_check(not widget.is_glowing(), "c) 丢入棋盘打出去后：落点卡辉光熄灭（不跟燃烧卡飘）")
+	var remain_ok := true
+	for i in range(_cs.hand[0].size()):
+		var wr := _hand_view.get_child(i) as CardWidget
+		if wr == null or wr.is_glowing() != _flow.can_play_card(i):
+			remain_ok = false
+	_check(remain_ok, "c) 剩余手牌绿光按新水晶数重算（can_play_card 同一门槛）")
 	if _hand_count() > 0:
 		var w0 := _hand_view.get_child(0) as Control
 		var exp_pos: Vector2 = _hand_view.call("_layout_pos", 0, _hand_count())

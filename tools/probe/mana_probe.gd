@@ -79,18 +79,24 @@ func _run() -> void:
 		var ok_mask := true
 		for n in range(1, 11):
 			var e := mana_node.get_node_or_null("empty%d" % n) as Node2D
-			var f := mana_node.get_node_or_null("filled%d" % n) as Node2D
+			var f := mana_node.get_node_or_null("filled%d" % n) as Sprite2D
 			if e == null or not e.visible:
 				ok_empty = false
 			if f == null or f.visible:
 				ok_filled = false
-			var m := mana_node.get_node_or_null("filled%d/SpentMask" % n) as Control
-			if m == null or m.visible:
+			var m := f.get_node_or_null("SpentMask") if f != null else null
+			if m == null or (m as Control).visible:
 				ok_mask = false
 		var tag: String = "我方" if mana_node == _player_mana else "敌方"
 		_check(ok_empty, "%s 10 个 empty 插槽全程可见" % tag)
 		_check(ok_filled, "%s 开局 10 个 filled 水晶全不可见" % tag)
 		_check(ok_mask, "%s 每个 filled 都有 SpentMask 且开局隐藏" % tag)
+	var diamond_ok := true
+	for n in range(1, 11):
+		var g := _player_mana.get_node_or_null("filled%d/Glow" % n) as ShapeGlow
+		if g == null or g.shape != ShapeGlow.Shape.DIAMOND:
+			diamond_ok = false
+	_check(diamond_ok, "10 颗 filled 水晶各挂一个菱形 ShapeGlow（filledN/Glow）")
 
 	print("\n-- 我方第 1 回合行动开始：+1 并刷新 --")
 	_go(PLAYER_TURN, TURN_START)
@@ -116,6 +122,16 @@ func _run() -> void:
 	_check(_filled_visible(0, 1) and _filled_visible(0, 2), "filled1..2 都亮")
 	_check(not _filled_visible(0, 3), "filled3 隐藏")
 
+	print("\n-- 标准型辉光（2026-12-23）：主动技可发动（费用够 + 行动窗口）→ 圆形绿光 --")
+	var skill_glow := _scene.get_node_or_null("UI/PlayerHud/ActiveSkill/Glow") as ShapeGlow
+	_check(skill_glow != null and skill_glow.shape == ShapeGlow.Shape.CIRCLE,
+			"我方 ActiveSkill 按钮挂了圆形 ShapeGlow（按钮底下）")
+	_check(skill_glow != null and skill_glow.is_lit()
+			and skill_glow.get_glow_color().is_equal_approx(GlowPalette.ACTIONABLE),
+			"水晶 2 ≥ 主动技 2 费：主动技亮绿光（GlowPalette.ACTIONABLE）")
+	var enemy_skill_glow := _scene.get_node_or_null("UI/EnemyHud/ActiveSkill/Glow")
+	_check(enemy_skill_glow == null, "敌方主动技按钮不挂辉光（不是玩家可操作的）")
+
 	print("\n-- 消耗 1 水晶：水晶不消失，盖黑色半透明蒙版（从远端）--")
 	_check(_flow.spend_mana(0, 1), "spend_mana(0, 1) 成功")
 	_check(int(_flow.mana[0]) == 1 and int(_flow.mana_max[0]) == 2, "变成 1 / 2")
@@ -129,6 +145,7 @@ func _run() -> void:
 	_check(_filled_visible(1, 1) and not _mask_visible(1, 1), "敌方水晶不受我方消耗影响")
 	_check(not _flow.spend_mana(0, 99), "费用不够时 spend_mana 返回 false")
 	_check(int(_flow.mana[0]) == 1 and int(_flow.mana_max[0]) == 2, "失败的消耗不改数值")
+	_check(skill_glow != null and not skill_glow.is_lit(), "水晶 1 < 2 费：主动技绿光熄灭")
 
 	print("\n-- 下回合我方行动开始：+1 且灰色水晶全部充能完毕 --")
 	_go(PLAYER_TURN, TURN_START)
@@ -142,6 +159,7 @@ func _run() -> void:
 			all_filled = false
 	_check(no_mask, "上回合的蒙版全部隐藏（充能完毕）")
 	_check(all_filled, "filled1..3 亮")
+	_check(skill_glow != null and skill_glow.is_lit(), "水晶回到 3 ≥ 2：主动技绿光恢复")
 
 	print("\n-- 主动技（我方）：hover 最新 N 颗可用水晶发蓝；点击扣费（从远端）--")
 	var skill_btn := _scene.get_node_or_null("UI/PlayerHud/ActiveSkill") as Button
@@ -154,6 +172,10 @@ func _run() -> void:
 		skill_btn.mouse_entered.emit()
 	_check(_hl(0, 2) and _hl(0, 3) and not _hl(0, 1),
 			"hover（可用 3 >= 2）：最新 2 颗可用水晶（第 2、3 颗）发蓝")
+	var crystal_glow := _player_mana.get_node_or_null("filled3/Glow") as ShapeGlow
+	_check(crystal_glow != null and crystal_glow.is_lit()
+			and crystal_glow.get_glow_color().is_equal_approx(GlowPalette.COST),
+			"水晶辉光是蓝色 GlowPalette.COST（菱形 ShapeGlow）")
 	if skill_btn != null:
 		skill_btn.mouse_exited.emit()
 	_check(not _hl(0, 2) and not _hl(0, 3), "鼠标离开：蓝光消失")
@@ -166,6 +188,8 @@ func _run() -> void:
 	_check(_filled_visible(0, 1) and _filled_visible(0, 2) and _filled_visible(0, 3), "水晶不消失")
 	_check(not _hl(0, 1) and not _hl(0, 2) and not _hl(0, 3),
 			"扣费后可用 1 < 2：蓝光全灭")
+	_check(skill_glow != null and not skill_glow.is_lit(),
+			"点击主动技扣费后可用 1 < 2：主动技绿光熄灭")
 	if skill_btn != null:
 		skill_btn.mouse_exited.emit()
 		skill_btn.mouse_entered.emit()
@@ -184,6 +208,7 @@ func _run() -> void:
 	_check(int(_flow.mana[1]) == 2 and int(_flow.mana_max[1]) == 2, "敌方第 2 回合 2 / 2")
 	_check(_flow.can_use_active_skill(1), "敌方回合、费用够：敌方主动技可发动")
 	_check(not _flow.can_use_active_skill(0), "敌方回合里我方主动技不可发动")
+	_check(skill_glow != null and not skill_glow.is_lit(), "敌方回合：我方主动技绿光熄灭")
 	_check(_bot != null and bool(_bot.call("should_use_active_skill")),
 			"bot 决策：费用够时决定发动主动技")
 	_check(_flow.use_active_skill(1), "敌方主动技发动成功")
@@ -210,6 +235,7 @@ func _run() -> void:
 			reset_ok = false
 	_check(reset_ok, "重置后 filled 全隐藏、empty 仍常显、无蒙版")
 	_check(not _hl(0, 1) and not _hl(0, 2), "重置后没有残留蓝光")
+	_check(skill_glow != null and not skill_glow.is_lit(), "重置回选牌期：主动技绿光熄灭")
 
 
 func _mana_node(owner_id: int) -> Node:
@@ -231,13 +257,10 @@ func _mask_visible(owner_id: int, n: int) -> bool:
 	return node != null and node.visible
 
 
-## 第 n 颗 filled 水晶是否被蓝光 shader 高亮（aura_width > 0）
+## 第 n 颗 filled 水晶是否被点亮（ShapeGlow 菱形子节点 `filledN/Glow`，标准型辉光）
 func _hl(owner_id: int, n: int) -> bool:
-	var node := _mana_node(owner_id).get_node_or_null("filled%d" % n) as Sprite2D
-	if node == null or node.material == null:
-		return false
-	var w = node.material.get_shader_parameter(&"aura_width")
-	return w != null and float(w) > 0.0
+	var node := _mana_node(owner_id).get_node_or_null("filled%d/Glow" % n) as ShapeGlow
+	return node != null and node.is_lit()
 
 
 func _report() -> void:

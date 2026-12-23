@@ -207,6 +207,16 @@ func adopt_cards(cards: Array, widgets: Array) -> void:
 	_shown_hidden_tail = 0
 
 
+## 手牌第 index 张的「可打出」辉光（绿）。GameFlow 用 can_play_card(i) 统一裁决后逐张写入；
+## 下标越界（选牌期手牌区为空、抽牌预览隐藏尾部等）安全跳过。
+func set_card_playable(index: int, on: bool) -> void:
+	if index < 0 or index >= _nodes.size():
+		return
+	var w := _nodes[index] as CardWidget
+	if w != null and is_instance_valid(w):
+		w.set_playable(on)
+
+
 # ---------- 槽位查询（带动画/选牌期拿目标位置用；全局坐标）----------
 
 func _is_fan(total: int) -> bool:

@@ -14,6 +14,12 @@ const PREVIEW_SCALE := 2.0
 const FLIP_FOV := 60.0
 const FAKE3D_SHADER := preload("res://shaders/card_fake3d.gdshader")
 const CARD_BACK_TEX := preload("res://data/assets/ui/card_back_cover.png")
+## 标准型辉光（圆角矩形）的几何（手牌局部像素）：量自占位卡面 card_face_placeholder.png
+## （1062×1471 → 显示 106×147，0.1 倍）。卡面主体（金色卡框）在 x 13.4..92.4 / y 12..141。
+## 占位美术更换时只改这三个常量；光晕余量由 ShapeGlow.fit_around 自己算。
+const GLOW_CENTER := Vector2(52.9, 76.5)
+const GLOW_HALF := Vector2(39.5, 64.5)
+const GLOW_CORNER := 5.0
 
 @onready var _visual: Control = get_node_or_null("Visual") as Control
 @onready var _art: TextureRect = get_node_or_null("Visual/Art") as TextureRect
@@ -32,6 +38,10 @@ var hand_index: int = -1
 var _back: TextureRect = null
 var _mat_face: ShaderMaterial = null
 var _mat_back: ShaderMaterial = null
+## 标准型辉光层（圆角矩形；绿=可打出 / 黄=拖拽中）。垫在 Visual 最底层，只画卡面外圈。
+var _glow: ShapeGlow = null
+## 此刻是否可打出（由 GameFlow 用 can_play_card(i) 统一裁决后 set_playable 写入）
+var _playable := false
 ## 只在「自己确实做过悬停放大」时才允许鼠标离开时复原 scale=1 ——
 ## 选牌期/抽牌预览里的卡是外部设成预览 scale 的，hover_preview_enabled=false，
 ## 鼠标划过再离开不能把它们的 scale 抹成 1（真机 bug：hover cover 离开后预览卡缩小）。
@@ -46,6 +56,24 @@ func _ready() -> void:
 	pivot_offset = Vector2(CARD_W * 0.5, CARD_H)
 	if _visual != null:
 		_visual.pivot_offset = Vector2(CARD_W * 0.5, CARD_H) # 底边中点：向上放大不遮指针
+	# 标准型辉光（2026-12-23）：圆角矩形，垫在 Art 下面 —— 只画卡面外圈（硬边 + 渐隐光晕 + 呼吸）
+	_glow = ShapeGlow.new()
+	_glow.shape = ShapeGlow.Shape.ROUNDED_RECT
+	_glow.corner_radius = GLOW_CORNER
+	_glow.edge_width = 1.8
+	_glow.halo_width = 6.0
+	_glow.halo_strength = 0.55
+	_glow.ring_strength = 0.5
+	_glow.ring_half_width = 1.4
+	_glow.pulse_speed = 0.65
+	_glow.pulse_depth = 0.35
+	if _visual != null:
+		_visual.add_child(_glow)
+		_visual.move_child(_glow, 0) # 垫在 Art 之下：形状内部不画，只露外圈
+		_glow.fit_around(GLOW_CENTER, GLOW_HALF)
+	else:
+		add_child(_glow)
+		_glow.fit_around(GLOW_CENTER, GLOW_HALF)
 	# 背面（翻转时由 shader 的 cull_back 与正面二选一显示）；挂在 Visual 下跟它一起缩放
 	_back = TextureRect.new()
 	_back.texture = CARD_BACK_TEX
@@ -88,6 +116,8 @@ func setup(def: CardDef, index: int) -> void:
 func set_flip_angle(deg: float) -> void:
 	if _back == null or _art == null:
 		return
+	if _glow != null:
+		_glow.set_lit(false) # 翻转（飞入/飞出）期间不亮辉光；clear_flip 后按状态恢复
 	if _mat_face == null:
 		_mat_face = _make_flip_mat()
 		_mat_back = _make_flip_mat()
@@ -114,6 +144,7 @@ func clear_flip() -> void:
 	for lbl in [_cost, _name, _desc]:
 		if lbl != null:
 			(lbl as Label).visible = true
+	_refresh_glow()
 
 
 func _make_flip_mat() -> ShaderMaterial:
@@ -161,11 +192,45 @@ func begin_drag_visual() -> void:
 	if _visual != null:
 		_visual.scale = Vector2.ONE
 		_visual.rotation = 0.0
+	_refresh_glow() # 黄：正在被拿着（压过可打出的绿）
 
 
 ## 结束拖拽（归还手牌或丢入棋盘后）。
 func end_drag_visual() -> void:
 	_drag_visual = false
+	_refresh_glow()
+
+
+# ---------- 标准型辉光（2026-12-23）----------
+
+## 是否「此刻可打出」（绿光）。由 GameFlow 用 can_play_card(i) 统一裁决后写入
+## （与出牌共用同一门槛：我方行动窗口 + 费用够）；默认 false（预览卡 / 选牌期卡不亮）。
+func set_playable(on: bool) -> void:
+	if on == _playable:
+		return
+	_playable = on
+	_refresh_glow()
+
+
+## 当前最终辉光状态：拖拽中 = 黄（正在操作）；可打出 = 绿；其余不亮。
+func _refresh_glow() -> void:
+	if _glow == null:
+		return
+	if _drag_visual:
+		_glow.light(GlowPalette.SELECTED)
+	elif _playable:
+		_glow.light(GlowPalette.ACTIONABLE)
+	else:
+		_glow.set_lit(false)
+
+
+## 探针 / 调试：此刻亮着吗、什么颜色。
+func is_glowing() -> bool:
+	return _glow != null and _glow.is_lit()
+
+
+func get_glow_color() -> Color:
+	return _glow.get_glow_color() if _glow != null else Color(0, 0, 0, 0)
 
 
 ## 给“烧毁”用：先结束翻转，再换掉 Art 的材质；labels 交给调用方淡出。

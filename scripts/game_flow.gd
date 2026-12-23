@@ -37,6 +37,12 @@ const PHASE_NAMES := {
 	Phase.ENEMY_TURN: "ENEMY_TURN 敌方回合",
 }
 
+## 主动技圆形辉光的圆盘几何（`ActiveSkill` 按钮局部坐标；量自底图 card_minion_4.png
+## 701×741 缩 0.1 的不透明上半圈拟合：贴图圆心 (349, 331) → 按钮 (35.84, 36.02)，
+## 半径 30.72；贴图底部是投影，不算圆盘）。底图换了只改这两个常量。
+const ACTIVE_SKILL_GLOW_CENTER := Vector2(35.84, 36.02)
+const ACTIVE_SKILL_GLOW_RADIUS := 30.72
+
 signal phase_changed(from_phase: int, to_phase: int)
 signal owner_hp_changed(owner_id: int, hp: int)
 ## 归属方待结算伤害变化。索引 = **承受伤害的归属方**（0 我方 / 1 敌方）。
@@ -202,6 +208,10 @@ var _enemy_mana_hud: ManaHud = null
 var _player_active_skill: Button = null
 var _enemy_active_skill: Button = null
 var _player_active_skill_hovered := false
+## 我方主动技按钮的圆形辉光（标准型；绿色 = 可发动）。`_ready` 里挂到按钮底下。
+var _player_active_skill_glow: ShapeGlow = null
+## 上帧 `is_presenting()` 的缓存：抖屏 / 冻结起止没有信号，`_process` 里比对变化来刷新辉光。
+var _was_presenting := false
 ## 卡牌（C2 2026-12-22）：状态机（牌库/手牌/弃牌/疲劳）+ 手牌区视图 + 牌库剩余数字
 var _card_system: CardSystem = null
 var _hand_view: HandView = null
@@ -275,6 +285,7 @@ func _ready() -> void:
 		_player_active_skill.pressed.connect(_on_player_active_skill_pressed)
 		_player_active_skill.mouse_entered.connect(_on_player_active_skill_hover.bind(true))
 		_player_active_skill.mouse_exited.connect(_on_player_active_skill_hover.bind(false))
+		_player_active_skill_glow = _make_active_skill_glow()
 	_sync_active_skill_cost_labels()
 	# 卡牌（C2）：手牌区视图（HandView 挂在 Hand / EnemyHand 上）+ 牌库剩余数字
 	_hand_view = get_node_or_null("../UI/PlayerHud/Hand") as HandView
@@ -435,6 +446,7 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 	_update_button()
 	_update_label()
 	_refresh_mana_highlight()
+	_refresh_glow_states()
 
 
 func _leave(p: Phase) -> void:
@@ -458,6 +470,7 @@ func is_ui_locked() -> bool:
 func _sync_ui_lock() -> void:
 	if _settings_button != null and is_instance_valid(_settings_button):
 		_settings_button.disabled = is_ui_locked()
+	_refresh_glow_states() # 锁 / 解锁都改变「此刻能不能出牌」→ 绿光跟着变
 
 
 ## 操作许可：只有"我的回合"、本回合还没发射过、**且没有表现在播**，才允许选中/蓄力。
@@ -502,6 +515,7 @@ func _refresh_mana_hud() -> void:
 	if _enemy_mana_hud != null and is_instance_valid(_enemy_mana_hud):
 		_enemy_mana_hud.set_values(mana[1], mana_max[1])
 	_refresh_mana_highlight()
+	_refresh_glow_states() # 水晶数变了 → 可打出 / 可发动的绿光跟着变（含 0 费牌）
 
 
 # ---------- 主动技（2026-12-22：只做费用交互，当前无任何效果） ----------
@@ -568,6 +582,42 @@ func _sync_active_skill_cost_labels() -> void:
 			lbl.text = str(active_skill_cost)
 
 
+## 我方主动技按钮的圆形辉光（标准型，`ShapeGlow` + shape_glow.gdshader）。垫在按钮底图 / 图标之下。
+func _make_active_skill_glow() -> ShapeGlow:
+	if _player_active_skill == null:
+		return null
+	var glow := ShapeGlow.new()
+	glow.name = "Glow"
+	glow.shape = ShapeGlow.Shape.CIRCLE
+	glow.edge_width = 2.0
+	glow.halo_width = 6.0
+	glow.halo_strength = 0.55
+	glow.ring_strength = 0.5
+	glow.ring_half_width = 1.4
+	glow.pulse_speed = 0.65
+	glow.pulse_depth = 0.35
+	_player_active_skill.add_child(glow)
+	_player_active_skill.move_child(glow, 0) # 垫在底图 / 图标下面
+	glow.fit_around(ACTIVE_SKILL_GLOW_CENTER, Vector2(ACTIVE_SKILL_GLOW_RADIUS, ACTIVE_SKILL_GLOW_RADIUS))
+	return glow
+
+
+## 标准型辉光的状态裁决（2026-12-23，见 design/50-presentation/glow.md）：**绿 = 此刻真的能操作**。
+##   · 手牌第 i 张：`can_play_card(i)`（与出牌 / 抓牌丢棋盘共用同一门槛：行动窗口 + 费用够）
+##   · 我方主动技：`can_use_active_skill(0)`
+## 会影响这两者判定的事件之后都要调：阶段切换 / 水晶变化 / 出手 / UI 锁 / 弹窗 / 抖屏起止 / 手牌变化。
+## 蓝（水晶费用联动）由 `_refresh_mana_highlight` 管；卡牌拖拽黄光由 CardWidget 自己管。
+func _refresh_glow_states() -> void:
+	if _hand_view != null and is_instance_valid(_hand_view) and _card_system != null:
+		for i in _card_system.hand[0].size():
+			_hand_view.set_card_playable(i, can_play_card(i))
+	if _player_active_skill_glow != null and is_instance_valid(_player_active_skill_glow):
+		if can_use_active_skill(0):
+			_player_active_skill_glow.light(GlowPalette.ACTIONABLE)
+		else:
+			_player_active_skill_glow.set_lit(false)
+
+
 ## 设置弹窗开着视作「有模态 UI」：不给操作许可，否则点弹窗空白处会穿透点到棋盘。
 func _popup_open() -> bool:
 	return _settings_popup != null and is_instance_valid(_settings_popup) \
@@ -581,11 +631,13 @@ func _toggle_settings_popup() -> void:
 	if _settings_popup.visible and _turn_controller != null and is_instance_valid(_turn_controller) \
 			and _turn_controller.has_method(&"clear_selection"):
 		_turn_controller.clear_selection() # 打开弹窗时收起选中/瞄准，免得拖拽状态挂着
+	_refresh_glow_states() # 弹窗开着 = 有模态 UI = 此刻不能出牌 → 绿光收掉；关掉后恢复
 
 
 func _hide_settings_popup() -> void:
 	if _settings_popup != null and is_instance_valid(_settings_popup):
 		_settings_popup.visible = false
+		_refresh_glow_states()
 
 
 func _on_surrender_pressed() -> void:
@@ -607,6 +659,7 @@ func surrender(owner_id: int) -> void:
 		_turn_controller.clear_selection()
 	_update_button()
 	_update_owner_hp_label()
+	_refresh_glow_states() # 对局结束 → 绿光全灭
 
 
 ## 敌方回合的出手许可。**与玩家共用同一个发射边锁机制**（决策 11：
@@ -779,6 +832,7 @@ func _check_match_over() -> void:
 		_update_owner_hp_label()
 		_update_button()
 		_update_label()
+		_refresh_glow_states() # 对局结束 → 绿光全灭
 
 
 ## 棋子名单增删。阶段机 `_ready` 时从 `pieces` 组播一次种；
@@ -956,6 +1010,7 @@ func _on_hand_card_dropped(index: int, widget: CardWidget, drop_pos: Vector2) ->
 			_hand_view.return_dragged_widget(widget)
 		return
 	widget.end_drag_visual()
+	widget.set_playable(false) # 已经打出去了：拖拽黄光 / 可打出绿光都收掉（别跟着燃烧卡飘）
 	widget.hover_preview_enabled = false
 	widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	widget.focus_mode = Control.FOCUS_NONE
@@ -1028,6 +1083,7 @@ func _refresh_card_ui() -> void:
 	if _enemy_deck_count != null and is_instance_valid(_enemy_deck_count):
 		_enemy_deck_count.text = str(_card_system.deck[1].size())
 	_refresh_mana_highlight()
+	_refresh_glow_states() # 手牌变了（新建的控件默认不亮）→ 重新按 can_play_card 裁决绿光
 
 
 # ---------- 对局开始 / 选牌期 / 抽牌动效（C4 2026-12-23） ----------
@@ -1530,6 +1586,12 @@ func _on_piece_bumped(reported: RigidBody2D, reporter: RigidBody2D) -> void:
 
 
 func _process(delta: float) -> void:
+	# 抖屏 / 碰撞冻结起止会改变「此刻能不能出牌」（is_presenting 没信号）→ 每帧比一下布尔，
+	# 变了才刷新绿光。只是一次 bool 比较，不是每帧写 uniform。
+	var presenting := is_presenting()
+	if presenting != _was_presenting:
+		_was_presenting = presenting
+		_refresh_glow_states()
 	if not _impact_frozen:
 		return
 	_impact_timer -= delta
@@ -1649,6 +1711,7 @@ func _on_piece_launched(piece: Node) -> void:
 	_launched_this_phase = true
 	_actor = piece as Node2D # 它成为本回合的行动角色，只有它能造成伤害
 	_refresh_mana_highlight() # 出手后本回合不能再发动主动技（悬停蓝光跟着收掉）
+	_refresh_glow_states() # 同理：出手后手牌 / 主动技的绿光全部收掉
 
 
 ## 合并按钮的唯一入口（2026-11-08）：

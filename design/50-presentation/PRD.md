@@ -1,14 +1,16 @@
 # 表现与动效 产品需求文档
 
-> 模块：`50-presentation` ｜ 状态：编写中 ｜ 最近修订：2026-12-18
-> 专题文档：[屏幕抖动](screen-shake.md)（已实现）、[棋盘元素与数字可读性](board-and-numbers.md)（设计）、
+> 模块：`50-presentation` ｜ 状态：编写中 ｜ 最近修订：2026-12-23
+> 专题文档：[屏幕抖动](screen-shake.md)（已实现）、[标准型辉光](glow.md)（已实现）、
+> [棋盘元素与数字可读性](board-and-numbers.md)（设计）、
 > [表现时间线与标记](timeline-and-markers.md)（未实现）
 
-## 代码现状（2026-12-18）
+## 代码现状（2026-12-23）
 
 - **已实现**：屏幕抖动；**结算特效（刀光 / 爆炸）**（`scripts/vfx.gd` + `main.tscn` 的 `Vfx` 节点）；
   数字样式（`data/assets/icons/stat_number_label_settings.tres`，见 `20-character`）；
-  辉光 / 悬停 / y 层级（`scripts/piece_visual.gd`，见 `20-character/DESIGN.md` §11）。
+  角色辉光 / 悬停 / y 层级（`scripts/piece_visual.gd`，见 `20-character/DESIGN.md` §11）；
+  **标准型辉光**（主动技圆形 / 卡牌圆角矩形 / 水晶菱形，`ShapeGlow` + `GlowPalette`，见 [glow.md](glow.md)）。
 - **未实现**：表现时间线（`Presenter` / `GameEvent` / 标记）、伤害飘字、受击闪白、
   0 血蒙版、伤害分档。
 
@@ -38,9 +40,26 @@
 | 2026-12-18 | **六款刀光全部入库备用**，当前默认只用 `Ultimate Slash` | 用户决定 |
 | 2026-12-18 | **爆炸只在 0 血 / 伤害进待结算池时播**（普通命中只有刀光 + 抖动） | 用户决定 |
 | 2026-12-18 | 碰撞**双向掉血**但沿用**单向表演**：行动角色放刀光朝被撞者，不演被反击那一下 | 用户决定 |
+| 2026-12-23 | **标准型辉光**：主动技 = 圆形、卡牌 = 圆角矩形、水晶 = 菱形（解析 SDF）；语义色唯一来源 `GlowPalette`（绿=可操作 / 黄=选中或操作中 / 红=目标 / 蓝=费用联动；不可用 = 不发光）；角色 aura 描边搁置不动 | 用户确认；角色美术可能改 |
+
+## 标准型辉光（2026-12-23 已落地）
+
+把「可操作 / 选中 / 费用联动」的光收成一套标准型，形状按物体类型固定，详见 [glow.md](glow.md)。
+
+| 项 | 结论 |
+| --- | --- |
+| 形状 | 主动技 = **圆形**；卡牌 = **圆角矩形**；水晶 = **菱形** |
+| 语义色 | `GlowPalette` 唯一来源：绿 = 可操作、黄 = 选中/操作中、红 = 目标/敌方（标准型暂未使用）、蓝 = 费用联动；**不可用 = 不发光**（不用红） |
+| 手牌卡 | 此刻可打出（`can_play_card(i)`：我方行动窗口 + 费用够）= 绿；拖拽中 = 黄（压过绿）；翻转 / 打出去后不亮；0 水晶时只有 0 费牌亮绿 |
+| 我方主动技 | `can_use_active_skill(0)` = 绿；敌方按钮不挂辉光 |
+| 水晶 | 悬停手牌 / 我方主动技时，最新 N 颗**可用** filled 水晶 = 蓝；可用 < N 一颗都不亮；已消耗 / 未解锁不参与 |
+| 角色 | 特异剪影，已有 `aura.gdshader` 描边；**2026-12-23 用户决定搁置不动**（角色美术可能改） |
+| 实现 | `scripts/shape_glow.gd` + `shaders/shape_glow.gdshader` + `scripts/glow_palette.gd`；接入 `game_flow.gd` / `card_widget.gd` / `hand_view.gd` / `mana_hud.gd`；不改场景 |
+| 验证 | `mana_probe.gd`、`card_probe.gd`（亮灭 / 颜色 uniform / 形状枚举）；`bash tools/verify.sh` 默认回归 |
 
 ## 待定（手感，归用户在编辑器里定）
 
+- 标准型辉光的硬边宽 / 光晕宽 / 扩散环 / 呼吸速度与深度 —— 占位值，见 [glow.md](glow.md) 参数表。
 - 刀光缩放 / fps / 旋转偏置；爆炸缩放 / fps —— 全是 `Vfx` 的导出项。
 - ZOC 多人围攻的刀光是否错峰、或改用 `Double Wind` / 其它款式的特殊编排。
 - 六款刀光将来如何按技能 / 元素分语义（当前只有 `Ultimate` 启用）。
