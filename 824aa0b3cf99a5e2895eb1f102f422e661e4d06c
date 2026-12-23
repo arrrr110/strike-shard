@@ -1,0 +1,192 @@
+design/50-presentation/PRD.md
+  80c63d867d6073d3 3-5,8,12-13,43,45-58,62
+scripts/shape_glow.gd
+  4bfce255ec2dd43c 1-128
+scripts/mana_hud.gd
+  4bfce255ec2dd43c 13-16,19-23,28-34,39,55,62,64-78,119,132-133,137-140
+scripts/card/hand_view.gd
+  4bfce255ec2dd43c 210-219
+scripts/game_flow.gd
+  4bfce255ec2dd43c 40-45,211-214,288,449,473,518,585-620,634,640,662,835,1013,1086,1589-1594,1714
+scripts/card/card_widget.gd
+  4bfce255ec2dd43c 17-22,41-44,59-76,119-120,147,195,201-233
+design/50-presentation/glow.md
+  80c63d867d6073d3 1-203
+design/30-card/PLAN.md
+  80c63d867d6073d3 205-206,217-219
+shaders/shape_glow.gdshader
+  4bfce255ec2dd43c 1-83
+design/README.md
+  80c63d867d6073d3 4,16,26
+tools/probe/card_probe.gd
+  4bfce255ec2dd43c 88-89,217-218,220,256-273,323-332,467-468,489-495
+tools/probe/mana_probe.gd
+  4bfce255ec2dd43c 82,87-88,94-99,125-134,148,162,175-178,191-192,211,238,260,262-263
+design/TODO.md
+  80c63d867d6073d3 158-168
+design/30-card/PRD.md
+  80c63d867d6073d3 37,189
+scripts/glow_palette.gd
+  4bfce255ec2dd43c 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "824aa0b3cf99a5e2895eb1f102f422e661e4d06c",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        }
+      }
+    },
+    "4bfce255ec2dd43c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2dd8f0ba-d700-4628-a099-2cd3ca7c6331",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 488,
+      "total_deletions": 38,
+      "accepted_lines": 484,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "scripts/glow_palette.gd": {
+          "additions": 19,
+          "accepted_lines": 19
+        },
+        "tools/probe/mana_probe.gd": {
+          "additions": 32,
+          "deletions": 9,
+          "accepted_lines": 32
+        },
+        "scripts/shape_glow.gd": {
+          "additions": 130,
+          "deletions": 2,
+          "accepted_lines": 128
+        },
+        "tools/probe/card_probe.gd": {
+          "additions": 42,
+          "deletions": 7,
+          "accepted_lines": 42
+        },
+        "scripts/card/hand_view.gd": {
+          "additions": 10,
+          "accepted_lines": 10
+        },
+        "scripts/mana_hud.gd": {
+          "additions": 43,
+          "deletions": 19,
+          "accepted_lines": 42
+        },
+        "shaders/shape_glow.gdshader": {
+          "additions": 84,
+          "deletions": 1,
+          "accepted_lines": 83
+        },
+        "scripts/card/card_widget.gd": {
+          "additions": 65,
+          "accepted_lines": 65
+        },
+        "scripts/game_flow.gd": {
+          "additions": 63,
+          "accepted_lines": 63
+        }
+      }
+    },
+    "80c63d867d6073d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5e11df32-6c6a-4059-8e56-80ef9b1595ef",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 248,
+      "total_deletions": 10,
+      "accepted_lines": 247,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/30-card/PLAN.md": {
+          "additions": 5,
+          "deletions": 1,
+          "accepted_lines": 5
+        },
+        "design/50-presentation/PRD.md": {
+          "additions": 23,
+          "deletions": 4,
+          "accepted_lines": 23
+        },
+        "design/README.md": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 3
+        },
+        "design/50-presentation/glow.md": {
+          "additions": 204,
+          "deletions": 1,
+          "accepted_lines": 203
+        },
+        "design/TODO.md": {
+          "additions": 11,
+          "accepted_lines": 11
+        },
+        "design/30-card/PRD.md": {
+          "additions": 2,
+          "deletions": 1,
+          "accepted_lines": 2
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 240,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_back_cover.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_minion_4.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    }
+  }
+}
