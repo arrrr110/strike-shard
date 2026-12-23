@@ -1,0 +1,364 @@
+data/assets/ui/dissolve_noise.png.import
+  b7df842ae042c43f 1-40
+scripts/card/card_preview_layer.gd
+  b7df842ae042c43f 1-90
+tools/probe/mechanism_probe.gd
+  b7df842ae042c43f 110-111
+scripts/card/mulligan_layer.gd.uid
+  b7df842ae042c43f 1
+data/card_pool.tres
+  b7df842ae042c43f 1-17
+scripts/card/card_pool.gd
+  b7df842ae042c43f 1-25
+data/cards/insight.tres
+  b7df842ae042c43f 1-16
+shaders/card_burn.gdshader
+  b7df842ae042c43f 1-18
+scripts/card/hand_view.gd
+  b7df842ae042c43f 1-34,41-83,86-189,193-234,236-283,288-420,423-433
+  3537cef6afed57ae 35-40,84-85,190-192,235,284-287,421-422
+tools/verify.sh
+  b7df842ae042c43f 5,24-25,31
+design/30-card/PRD.md
+  b7df842ae042c43f 4,31-35,187
+  3537cef6afed57ae 36,188
+data/cards/volley.tres
+  b7df842ae042c43f 1-16
+tools/probe/mana_probe.gd
+  b7df842ae042c43f 67
+scripts/game_flow.gd
+  b7df842ae042c43f 81-102,205-226,279-298,317,329-330,416,419,431,437,453-461,467,504,513,536,539-542,545-550,554-560,615-616,805,831-835,869,875,877-878,882-897,900-914,917-919,921-990,993-1053,1057-1272,1651
+  3537cef6afed57ae 1054-1056
+data/cards/command.tres
+  b7df842ae042c43f 1-16
+tools/probe/card_probe.gd
+  b7df842ae042c43f 1-23,26-48,53-138,140-217,227-250,252,255-384,388-390,393-404,521-528
+  3537cef6afed57ae 24-25,49-52,139,218-226,251,253-254,385-387,391-392,405-520
+scripts/card/card_def.gd
+  b7df842ae042c43f 1-28
+data/cards/mend.tres
+  b7df842ae042c43f 1-17
+design/30-card/ANIM.md
+  b7df842ae042c43f 1-209,211-215
+  3537cef6afed57ae 210,216-250
+data/cards/fatigue.tres
+  b7df842ae042c43f 1-14
+data/cards/inspire.tres
+  b7df842ae042c43f 1-17
+scripts/enemy_bot.gd
+  b7df842ae042c43f 94-96
+scripts/card/card_system.gd
+  b7df842ae042c43f 1-199
+data/cards/spark.tres
+  b7df842ae042c43f 1-17
+scripts/card/deck_def.gd
+  b7df842ae042c43f 1-7
+scripts/card/card_widget.gd
+  3537cef6afed57ae 29-30,44-46
+  b7df842ae042c43f 1-28,31-43,47-175
+data/cards/strike.tres
+  b7df842ae042c43f 1-17
+data/README.md
+  b7df842ae042c43f 21,26-27
+design/README.md
+  3537cef6afed57ae 13
+data/cards/crystal.tres
+  b7df842ae042c43f 1-14
+shaders/card_fake3d.gdshader
+  b7df842ae042c43f 1-50
+scripts/card/mulligan_layer.gd
+  b7df842ae042c43f 1-354
+design/30-card/PLAN.md
+  b7df842ae042c43f 3,207-216,295-298
+data/decks/debug_deck.tres
+  b7df842ae042c43f 1-7
+scripts/card/card_preview_layer.gd.uid
+  b7df842ae042c43f 1
+sences/main.tscn
+  b7df842ae042c43f 135-136,336,719,722-726,728-729,732-734
+sences/card_widget.tscn
+  b7df842ae042c43f 1-76
+tools/probe/presentation_probe.gd
+  b7df842ae042c43f 28,58-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "cc4aed2195c3cee29335e9b2a730bc20f0746fea",
+  "prompts": {
+    "3537cef6afed57ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d8bea68-d6ba-4a88-8089-47632f4b4b60",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 215,
+      "total_deletions": 21,
+      "accepted_lines": 205,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "scripts/game_flow.gd": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "design/30-card/ANIM.md": {
+          "additions": 38,
+          "deletions": 3,
+          "accepted_lines": 36
+        },
+        "scripts/card/card_widget.gd": {
+          "additions": 5,
+          "accepted_lines": 5
+        },
+        "scripts/card/hand_view.gd": {
+          "additions": 20,
+          "deletions": 6,
+          "accepted_lines": 18
+        },
+        "design/30-card/PRD.md": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "tools/probe/card_probe.gd": {
+          "additions": 145,
+          "deletions": 10,
+          "accepted_lines": 140
+        },
+        "design/README.md": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "sences/main.tscn": {
+          "additions": 1,
+          "deletions": 1
+        }
+      }
+    },
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 3201,
+      "total_deletions": 446,
+      "accepted_lines": 3041,
+      "overriden_lines": 5,
+      "per_file_stats": {
+        "design/30-card/PLAN.md": {
+          "additions": 17,
+          "deletions": 4,
+          "accepted_lines": 15
+        },
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "accepted_lines": 40
+        },
+        "design/README.md": {
+          "additions": 2,
+          "deletions": 2
+        },
+        "design/30-card/PRD.md": {
+          "additions": 9,
+          "deletions": 3,
+          "accepted_lines": 7
+        },
+        "scripts/game_flow.gd": {
+          "additions": 564,
+          "deletions": 88,
+          "accepted_lines": 502
+        },
+        "scripts/card/card_preview_layer.gd.uid": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "data/cards/command.tres": {
+          "additions": 16,
+          "accepted_lines": 16
+        },
+        "scripts/card/mulligan_layer.gd": {
+          "additions": 366,
+          "deletions": 12,
+          "accepted_lines": 354
+        },
+        "tools/probe/presentation_probe.gd": {
+          "additions": 4,
+          "accepted_lines": 4
+        },
+        "data/cards/crystal.tres": {
+          "additions": 14,
+          "accepted_lines": 14
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "accepted_lines": 40
+        },
+        "scripts/card/hand_view.gd": {
+          "additions": 544,
+          "deletions": 125,
+          "accepted_lines": 415
+        },
+        "data/assets/ui/card_minion_4.png.import": {
+          "accepted_lines": 40
+        },
+        "sences/main.tscn": {
+          "additions": 23,
+          "deletions": 29,
+          "accepted_lines": 16,
+          "overriden_lines": 5
+        },
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/cards/spark.tres": {
+          "additions": 17,
+          "accepted_lines": 17
+        },
+        "shaders/card_burn.gdshader": {
+          "additions": 18,
+          "accepted_lines": 18
+        },
+        "data/cards/strike.tres": {
+          "additions": 17,
+          "accepted_lines": 17
+        },
+        "design/30-card/ANIM.md": {
+          "additions": 229,
+          "deletions": 14,
+          "accepted_lines": 214
+        },
+        "shaders/card_fake3d.gdshader": {
+          "additions": 54,
+          "deletions": 4,
+          "accepted_lines": 50
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_back_cover.png.import": {
+          "accepted_lines": 40
+        },
+        "scripts/card/card_def.gd": {
+          "additions": 28,
+          "accepted_lines": 28
+        },
+        "data/assets/ui/dissolve_noise.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "scripts/card/card_system.gd": {
+          "additions": 218,
+          "deletions": 19,
+          "accepted_lines": 199
+        },
+        "sences/card_widget.tscn": {
+          "additions": 89,
+          "deletions": 13,
+          "accepted_lines": 76
+        },
+        "scripts/card/card_pool.gd": {
+          "additions": 25,
+          "accepted_lines": 25
+        },
+        "tools/verify.sh": {
+          "additions": 4,
+          "deletions": 4,
+          "accepted_lines": 4
+        },
+        "scripts/card/card_preview_layer.gd": {
+          "additions": 91,
+          "deletions": 1,
+          "accepted_lines": 90
+        },
+        "data/README.md": {
+          "additions": 4,
+          "deletions": 2,
+          "accepted_lines": 3
+        },
+        "data/cards/fatigue.tres": {
+          "additions": 14,
+          "accepted_lines": 14
+        },
+        "tools/probe/card_probe.gd": {
+          "additions": 460,
+          "deletions": 67,
+          "accepted_lines": 388
+        },
+        "data/decks/debug_deck.tres": {
+          "additions": 7,
+          "accepted_lines": 7
+        },
+        "scripts/card/mulligan_layer.gd.uid": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "tools/probe/mechanism_probe.gd": {
+          "additions": 2,
+          "accepted_lines": 2
+        },
+        "scripts/enemy_bot.gd": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "data/card_pool.tres": {
+          "additions": 18,
+          "deletions": 1,
+          "accepted_lines": 17
+        },
+        "data/cards/volley.tres": {
+          "additions": 16,
+          "accepted_lines": 16
+        },
+        "data/cards/insight.tres": {
+          "additions": 16,
+          "accepted_lines": 16
+        },
+        "scripts/card/card_widget.gd": {
+          "additions": 228,
+          "deletions": 58,
+          "accepted_lines": 170
+        },
+        "data/cards/mend.tres": {
+          "additions": 17,
+          "accepted_lines": 17
+        },
+        "tools/probe/mana_probe.gd": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/card/deck_def.gd": {
+          "additions": 7,
+          "accepted_lines": 7
+        },
+        "data/cards/inspire.tres": {
+          "additions": 17,
+          "accepted_lines": 17
+        }
+      }
+    }
+  }
+}
