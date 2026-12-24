@@ -1,7 +1,7 @@
 # 卡片机制 技术方案
 
 > 模块：`30-card` ｜ 状态：**C3 已实装（2026-12-24）** ｜ 创建：2026-12-24
-> 需求见 [PRD.md](PRD.md) ｜ 规划见 [PLAN.md](PLAN.md) ｜ 跨模块约定见 [游戏工程架构设计](../游戏工程架构设计.md)
+> 需求见 [PRD.md](PRD.md) ｜ 规划见 [PLAN.md](PLAN.md) ｜ **契约架构总览见 [CONTRACT.md](CONTRACT.md)** ｜ 跨模块约定见 [游戏工程架构设计](../游戏工程架构设计.md)
 >
 > **已实现（C3 第一批 2026-12-24）**：`GameEvent` / `EventRegistry` / `emit_event` 单出口 /
 > `BattleLog` / `EffectResolver` / `StatModifier` / `PropertyRegistry` / `Presenter` 演出表、
