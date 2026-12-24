@@ -89,6 +89,30 @@ func _hl(n: int) -> bool:
 	return node != null and node.is_lit()
 
 
+## 把我的手牌替换成指定的牌 id（确定性：不依赖洗牌种子）并刷新手牌区。
+func _force_hand(ids: Array) -> bool:
+	var pool: CardPool = load("res://data/card_pool.tres")
+	if pool == null or _cs == null:
+		return false
+	var cards: Array = []
+	for id in ids:
+		var def: CardDef = pool.get_by_id(StringName(id))
+		if def == null:
+			return false
+		cards.append(def)
+	_cs.hand[0] = cards
+	_flow.call("_refresh_card_ui")
+	return true
+
+
+func _piece_of_owner(owner_id: int) -> Node:
+	for n in get_nodes_in_group(&"pieces"):
+		var p := n as RigidBody2D
+		if p != null and is_instance_valid(p) and int(p.owner_id) == owner_id:
+			return p
+	return null
+
+
 func _run() -> void:
 	_cs = _flow.get("_card_system")
 	if _cs == null:
@@ -110,9 +134,9 @@ func _run() -> void:
 				ok_deck = false
 		_check(ok_deck, "牌库里每个 id 都能在卡池解析")
 		var strike := pool.get_by_id(&"strike")
-		_check(strike != null and strike.cost == 1 and strike.target_rule == &"enemy_piece"
+		_check(strike != null and strike.cost == 1 and strike.target_rule == &"any_piece"
 				and int(strike.effect_params.get("amount", 0)) == 10,
-				"strike = 1 费 / 指向敌单 / 10 伤害")
+				"strike = 1 费 / 指向任意棋子（any_piece）/ 10 伤害")
 		var spark := pool.get_by_id(&"spark")
 		_check(spark != null and spark.cost == 0, "spark = 0 费")
 
@@ -296,21 +320,20 @@ func _run() -> void:
 		_check(false, "手牌里找不到可测 hover 的牌")
 
 	print("\n-- 出牌：合法 → 扣费 / 进弃牌 / 手牌减少 --")
-	var play_idx := -1
-	for i in range(_cs.hand[0].size()):
-		var c3: CardDef = _cs.hand[0][i]
-		if c3.cost <= int(_flow.mana[0]):
-			play_idx = i
-			break
-	_check(play_idx >= 0, "手牌里存在买得起的牌")
-	if play_idx >= 0:
+	# C3：效果已接真 —— 指向型卡必须带合法目标。强制手牌（不依赖洗牌种子）：
+	_force_hand([&"strike", &"insight", &"spark"])
+	var enemy_piece := _piece_of_owner(1)
+	var play_idx := 0
+	_check(_cs.hand[0].size() == 3 and enemy_piece != null,
+			"强制手牌 [strike, insight, spark]，且敌方棋子可取")
+	if _cs.hand[0].size() == 3 and enemy_piece != null:
 		var played: CardDef = _cs.hand[0][play_idx]
 		var mana_before := int(_flow.mana[0])
 		var hand_before := int(_cs.hand[0].size())
 		var discard_before := int(_cs.discard[0].size())
 		var deck_before := int(_cs.deck[0].size())
-		var ok: bool = _flow.play_card(play_idx)
-		_check(ok, "play_card 返回 true")
+		var ok: bool = _flow.play_card(play_idx, enemy_piece) # 指向型：显式带目标
+		_check(ok, "play_card(hand_index, target) 返回 true")
 		_check(int(_cs.hand[0].size()) == hand_before - 1, "手牌 -1")
 		_check(int(_cs.discard[0].size()) == discard_before + 1
 				and _cs.discard[0][_cs.discard[0].size() - 1] == played, "打出的牌进弃牌堆")
@@ -344,7 +367,11 @@ func _run() -> void:
 		_check(int(_cs.hand[0].size()) == hb, "被拒后手牌不变")
 	if free_idx >= 0:
 		var hb2 := int(_cs.hand[0].size())
-		_check(_flow.play_card(free_idx), "0 费牌在 0 水晶时可打出")
+		# C3：spark 是指向型，必须带合法目标（此处敌方棋子仍在）
+		var free_card: CardDef = _cs.hand[0][free_idx]
+		var free_ok: bool = _flow.play_card(free_idx, enemy_piece) \
+				if free_card.target_rule != &"" else bool(_flow.play_card(free_idx))
+		_check(free_ok, "0 费牌在 0 水晶时可打出")
 		_check(int(_cs.hand[0].size()) == hb2 - 1, "0 费牌打出后手牌 -1")
 	if int(_cs.hand[0].size()) > 0:
 		_flow.set("phase", ENEMY_TURN)
@@ -438,6 +465,10 @@ func _check_drag_drop() -> void:
 	_flow.call("debug_skip_mulligan", 0)
 	_go(PLAYER_TURN, TURN_START)
 	_check(int(_cs.hand[0].size()) == 4 and _hand_count() == 4, "抓牌前置：我方回合开始后 手牌 4 / 控件 4")
+	# C3：拖拽段固定用非指向牌 command（不抽牌、不改手牌结构）；把法力调够 2
+	_flow.mana[0] = 2
+	_force_hand([&"command", &"strike", &"spark", &"insight"])
+	_check(int(_cs.hand[0].size()) == 4 and _hand_count() == 4, "强制手牌 [command, strike, spark, insight] / 控件 4")
 
 	var rect: Rect2 = _flow.call("board_screen_rect")
 	var board_center := rect.get_center()
@@ -445,16 +476,13 @@ func _check_drag_drop() -> void:
 			and not rect.has_point(Vector2(8.0, 8.0)),
 			"棋盘屏幕矩形 %s：中心在棋盘内、屏幕角落在外" % str(rect))
 
-	# 找一张此刻买得起的牌
-	var idx := -1
-	for i in range(_cs.hand[0].size()):
-		if _cs.hand[0][i].cost <= int(_flow.mana[0]):
-			idx = i
-			break
-	if idx < 0 or _hand_view.get_child(idx) == null:
-		_check(false, "手牌里存在买得起的牌且有对应 CardWidget")
+	# 拖拽测试牌 = 第 0 张 command（非指向、买得起）
+	var idx := 0
+	if _hand_view.get_child(idx) == null:
+		_check(false, "手牌里有可拖拽的 CardWidget")
 		return
 	var card: CardDef = _cs.hand[0][idx]
+	_check(card.id == &"command", "拖拽测试牌 = command（非指向）")
 	var widget := _hand_view.get_child(idx) as CardWidget
 	var vis := widget.get_node("Visual") as Control
 

@@ -48,13 +48,26 @@ const PIECES_GROUP := &"pieces"
 signal piece_launched(piece: Node2D)
 ## 瞄准子态变化。GameFlow 用它刷新合并按钮的文字/配色。
 signal aim_state_changed(state: int)
+## 卡牌目标选择子态（C3 第二批 2026-12-24）：左键点合法目标 → 确认；右键 / Esc → 取消。
+signal card_target_confirmed(piece: Node2D)
+signal card_target_cancelled()
+## 非指向型卡「置入棋盘」摆放子态（2026-12-24）：左键点棋盘 → 交给 GameFlow 判是否在棋盘内执行；
+## 右键 / Esc → 取消。
+signal card_place_clicked(world_pos: Vector2)
+signal card_place_cancelled()
 
-enum AimState { NONE, ADJUST, READY, ANGLE }
+enum AimState { NONE, ADJUST, READY, ANGLE, CARD_TARGET, CARD_PLACE }
 
 ## 当前被选中的棋子（全盘唯一）。null 表示没有选中任何棋子。
 var selected_piece: Node2D = null
 ## 当前瞄准子态。真相在这里；棋子的 aiming/aim_angle_live/aim_charge_live 是它的镜像。
 var aim_state: int = AimState.NONE
+
+## 目标选择子态（aim_state == CARD_TARGET）下的合法目标棋子 / 当前悬停的合法目标（null = 没悬停）
+var _card_target_nodes: Array = []
+var _card_target_hover: Node2D = null
+## 最近一次 update_visual_state 喂进来的鼠标（世界坐标）；指示线 / 探针只读取用
+var _last_mouse := Vector2.ZERO
 
 ## 鼠标当前悬停的棋子（只可能是"可选择-绿"集合里的；null = 没悬停）。由 _update_hover 维护。
 var _hovered_piece: Node2D = null
@@ -81,8 +94,9 @@ func _process(_delta: float) -> void:
 ## 按当前选择/瞄准状态统一刷新所有棋子的辉光与悬停。
 ## headless 探针没有真鼠标：停掉 _process 后直接喂坐标调它即可复现。
 func update_visual_state(mouse: Vector2) -> void:
+	_last_mouse = mouse
+	_update_hover(mouse)      # 先更新悬停（卡牌目标态的"当前目标"靠它），再刷辉光
 	_apply_glow_states()
-	_update_hover(mouse)
 
 
 ## 辉光三态（互斥）：
@@ -90,7 +104,27 @@ func update_visual_state(mouse: Vector2) -> void:
 ##   TARGET     选中我方角色期间，对方所有棋子（红）；退出选中即取消
 ##   SELECTABLE 我方回合、空闲态、未锁定、未被选中的我方棋子（绿）
 ## 其余情况 NONE。敌方棋子永远不是 SELECTABLE（点选过滤在 _pick；这里只管显示）。
+##
+## 卡牌目标选择子态（CARD_TARGET，C3 第二批）独立一套：
+##   当前悬停的合法目标 = SELECTED（黄）；其余 NONE。
+##   （2026-12-24 用户预期：伤害 / 治疗卡可对敌我使用 → `any_piece`，不再常亮"合法目标"红；
+##    鼠标指向目标时目标才亮黄。`inspire` 等仍是 ally_piece：非法棋子不亮、不被悬停。）
 func _apply_glow_states() -> void:
+	if aim_state == AimState.CARD_PLACE:
+		# 非指向型卡摆放中：所有棋子不亮（不误导成"可选择棋子"）
+		for piece in _piece_nodes:
+			if piece != null and is_instance_valid(piece) and piece.has_method(&"set_glow"):
+				piece.call(&"set_glow", PieceVisual.Glow.NONE)
+		return
+	if aim_state == AimState.CARD_TARGET:
+		for piece in _piece_nodes:
+			if piece == null or not is_instance_valid(piece) or not piece.has_method(&"set_glow"):
+				continue
+			var glow: int = PieceVisual.Glow.NONE
+			if piece == _card_target_hover and _card_target_nodes.has(piece):
+				glow = PieceVisual.Glow.SELECTED
+			piece.call(&"set_glow", glow)
+		return
 	var who := _active_owner()
 	var selecting: bool = selected_piece != null and is_instance_valid(selected_piece)
 	var can_pick: bool = aim_state == AimState.NONE and not selecting and _can_operate()
@@ -112,7 +146,14 @@ func _apply_glow_states() -> void:
 
 ## 悬停只给"此刻真的能被 _pick 点中"的棋子（= 绿色那批）：点选过滤照旧在 _pick。
 ## 选中/瞄准期间不再悬停（_hovered_piece 会被清掉，贴图回落）。
+## 卡牌目标态：只悬停合法目标（当前目标 → 黄光 + 上浮）。
 func _update_hover(mouse: Vector2) -> void:
+	if aim_state == AimState.CARD_TARGET:
+		var target := _pick_card_target(mouse)
+		_card_target_hover = target
+		if target != _hovered_piece:
+			_set_hovered_piece(target)
+		return
 	var hovered: Node2D = null
 	if aim_state == AimState.NONE and selected_piece == null and _can_operate():
 		hovered = _pick(mouse)
@@ -140,6 +181,14 @@ func _refresh_piece_cache() -> void:
 ## _input 只是薄适配层：把引擎事件翻成"带坐标的裁决请求"，
 ## 这样 headless 探针可以不依赖渲染，直接喂坐标复现整套选择逻辑。
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and key.keycode == KEY_ESCAPE:
+			if aim_state == AimState.CARD_TARGET:
+				handle_card_target_cancel() # Esc = 取消卡牌目标选择（不扣费）
+			elif aim_state == AimState.CARD_PLACE:
+				card_place_cancelled.emit() # Esc = 取消摆放（卡牌弹回）
+		return
 	if not (event is InputEventMouseButton):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -158,6 +207,16 @@ func _input(event: InputEvent) -> void:
 
 ## 左键按下。状态机唯一的点击入口；**松手不做事**（蓄力不是按住的）。
 func handle_left_press(mouse: Vector2) -> void:
+	if aim_state == AimState.CARD_TARGET:
+		# 卡牌目标态：点到合法目标 = 确认；点到别处 = 不响应（保持目标态）
+		var target := _pick_card_target(mouse)
+		if target != null:
+			card_target_confirmed.emit(target)
+		return
+	if aim_state == AimState.CARD_PLACE:
+		# 非指向型卡摆放态：左键点击 → 交给 GameFlow 判「棋盘内执行 / 别处弹回」
+		card_place_clicked.emit(mouse)
+		return
 	match aim_state:
 		AimState.NONE:
 			if not _can_operate():
@@ -192,8 +251,14 @@ func handle_left_press(mouse: Vector2) -> void:
 				_enter_ready()
 
 
-## 右键：一级一级退（不是清空）。
+## 右键：一级一级退（不是清空）。卡牌目标态下右键 = 取消目标选择。
 func handle_right_press(mouse: Vector2) -> void:
+	if aim_state == AimState.CARD_TARGET:
+		handle_card_target_cancel()
+		return
+	if aim_state == AimState.CARD_PLACE:
+		card_place_cancelled.emit()
+		return
 	match aim_state:
 		AimState.ANGLE:
 			if selected_piece != null:
@@ -308,7 +373,106 @@ func clear_selection() -> void:
 	if selected_piece != null and is_instance_valid(selected_piece):
 		selected_piece.set_selected(false)
 	selected_piece = null
+	_reset_card_target_state()
 	_set_aim_state(AimState.NONE)
+
+
+# ---------- 卡牌目标选择子态（C3 第二批 2026-12-24） ----------
+#
+# 流程：手牌点一张指向型卡（GameFlow）→ begin_card_target(合法目标棋子们) → 这里接管左/右键：
+#   左键点合法目标 → card_target_confirmed(piece)（GameFlow 拿去 play_card(index, piece)）
+#   右键 / Esc    → card_target_cancelled()（不扣费）
+# 进入时先 clear_selection（清掉棋盘选中/蓄力）；退出回到 NONE，棋盘操作恢复。
+
+## 进入卡牌目标选择子态。legal_nodes = 合法目标棋子（GameFlow 按 target_rule 给，含 0 血）。
+func begin_card_target(legal_nodes: Array) -> void:
+	clear_selection()
+	_card_target_nodes.clear()
+	for n in legal_nodes:
+		if n != null and is_instance_valid(n):
+			_card_target_nodes.append(n)
+	_card_target_hover = null
+	_set_hovered_piece(null)
+	aim_state = AimState.CARD_TARGET
+	aim_state_changed.emit(aim_state)
+
+
+## 退出目标选择子态，回到 NONE（取消 / 确认 / 状态失效都走这里）。
+func end_card_target() -> void:
+	if aim_state != AimState.CARD_TARGET:
+		return
+	_reset_card_target_state()
+	aim_state = AimState.NONE
+	aim_state_changed.emit(aim_state)
+
+
+func is_card_targeting() -> bool:
+	return aim_state == AimState.CARD_TARGET
+
+
+## 当前悬停的合法目标（没有 = null）。给指示线吸附 / 探针读。
+func card_target_hovered_piece() -> Node2D:
+	if _card_target_hover != null and is_instance_valid(_card_target_hover):
+		return _card_target_hover
+	return null
+
+
+## 最近一次 update_visual_state 喂进来的鼠标（世界坐标）—— 指示线终点用它。
+func last_mouse_position() -> Vector2:
+	return _last_mouse
+
+
+## 取消信号（右键 / Esc / 探针调用）；真正的状态退场由 GameFlow 收到后调 end_card_target()。
+func handle_card_target_cancel() -> void:
+	if aim_state != AimState.CARD_TARGET:
+		return
+	card_target_cancelled.emit()
+
+
+# ---------- 非指向型卡「置入棋盘」摆放子态（2026-12-24） ----------
+#
+# 流程：按下非指向型手牌（GameFlow）→ begin_card_placing() → 幽灵卡跟鼠标：
+#   在棋盘内松手 / 在棋盘内再次点击 → card_place_clicked(world_pos)（GameFlow 判「在棋盘内就执行」）
+#   棋盘外点击 / 右键 / Esc → card_place_cancelled()（弹回手牌原位）
+# 摆放中不亮任何棋子辉光；棋盘选中/蓄力进入时清掉。
+
+func begin_card_placing() -> void:
+	clear_selection()
+	_set_hovered_piece(null)
+	aim_state = AimState.CARD_PLACE
+	aim_state_changed.emit(aim_state)
+
+
+func end_card_placing() -> void:
+	if aim_state != AimState.CARD_PLACE:
+		return
+	aim_state = AimState.NONE
+	aim_state_changed.emit(aim_state)
+
+
+func is_card_placing() -> bool:
+	return aim_state == AimState.CARD_PLACE
+
+
+func _reset_card_target_state() -> void:
+	_card_target_nodes.clear()
+	_card_target_hover = null
+
+
+## 鼠标落点命中的合法目标；多枚同时命中取最近。
+func _pick_card_target(mouse: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_distance := INF
+	for piece in _card_target_nodes:
+		if piece == null or not is_instance_valid(piece) or not piece.has_method(&"hit_test"):
+			continue
+		if not piece.call(&"hit_test", mouse):
+			continue
+		var distance: float = piece.global_position.distance_squared_to(mouse)
+		if distance < best_distance:
+			best_distance = distance
+			best = piece
+	return best
 
 
 ## 鼠标落点命中的棋子；万一多枚同时命中，取最近的一枚。

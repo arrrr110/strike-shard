@@ -42,6 +42,8 @@ const PHASE_NAMES := {
 ## 半径 30.72；贴图底部是投影，不算圆盘）。底图换了只改这两个常量。
 const ACTIVE_SKILL_GLOW_CENTER := Vector2(35.84, 36.02)
 const ACTIVE_SKILL_GLOW_RADIUS := 30.72
+## 摆放态幽灵卡（非指向型卡「置入棋盘」）：复用玩家手牌 CardWidget 场景
+const CARD_WIDGET_SCENE := preload("res://sences/card_widget.tscn")
 
 signal phase_changed(from_phase: int, to_phase: int)
 signal owner_hp_changed(owner_id: int, hp: int)
@@ -220,6 +222,27 @@ var _player_deck_count: Label = null
 var _enemy_deck_count: Label = null
 ## 当前鼠标 cover 的手牌费用（0 = 没有；用于蓝光高亮）
 var _hover_card_cost := 0
+## 效果 / 事件地基（C3 2026-12-24）：BattleLog 事件流水（唯一真相）、Presenter 演出表、
+## EffectResolver 状态唯一写入者、EffectRegistry 效果注册表。都由本节点持有（不建 autoload）。
+var _battle_log: BattleLog = null
+var _presenter: Presenter = null
+var _effect_resolver: EffectResolver = null
+var _effect_registry: EffectRegistry = null
+## 最近一次 intent 的 resolve() 结果（只允许紧跟 emit_event(intent) 之后读）
+var _last_intent_result: Dictionary = {}
+## 指向型卡的目标选择（C3 第二批 2026-12-24）：正在选目标的手牌下标（-1 = 未在选）
+var _targeting_hand_index: int = -1
+var _targeting_card: CardDef = null
+## UI/Targeting 占位容器 + 其下的虚线滑动指示线
+var _targeting_layer: Control = null
+var _targeting_line: TargetingLine = null
+## 非指向型卡「置入棋盘」摆放态（2026-12-24）：幽灵卡跟鼠标走，棋盘内松手/再次点击执行，否则弹回
+var _placing_hand_index: int = -1
+var _placing_card: CardDef = null
+var _placing_ghost: CardWidget = null
+var _placing_layer: Control = null
+## true = 仍按着鼠标（首次按下后的拖拽流程）；松开时判定落点
+var _placing_armed_release := false
 
 ## 本局先手归属方（0 我方 / 1 敌方）。我方后手时：敌方回合先开始（2026-12-23）。
 var first_owner := 0
@@ -294,6 +317,7 @@ func _ready() -> void:
 	_enemy_deck_count = get_node_or_null("../UI/RightPanel/EnemyDeck/Count") as Label
 	if _hand_view != null:
 		_hand_view.card_clicked.connect(_on_hand_card_clicked)
+		_hand_view.card_pressed.connect(_on_hand_card_pressed)
 		_hand_view.card_hovered.connect(_on_hand_card_hover)
 		_hand_view.card_drag_dropped.connect(_on_hand_card_dropped)
 	_card_system = CardSystem.new()
@@ -301,12 +325,39 @@ func _ready() -> void:
 	_card_system.setup()
 	_card_system.state_changed.connect(_on_card_state_changed)
 	_card_system.fatigue_damage.connect(_on_card_fatigue_damage)
+	# 效果 / 事件地基（C3）：_begin_match_setup 之前就位
+	_battle_log = BattleLog.new()
+	_presenter = Presenter.new()
+	_presenter.setup(_vfx, _camera)
+	_effect_resolver = EffectResolver.new()
+	_effect_resolver.setup(Callable(self, &"emit_event"), Callable(self, &"add_owner_pending_damage"),
+			Callable(self, &"_visual_center_of"), Callable(self, &"_piece_of_id"))
+	_effect_registry = EffectRegistry.new()
+	_effect_registry.setup()
 	# C4：选牌期层 / 抽牌预览层（UI 最上层）
 	_mulligan_layer = get_node_or_null("../UI/MulliganLayer") as MulliganLayer
 	_card_preview_layer = get_node_or_null("../UI/CardPreviewLayer") as CardPreviewLayer
 	if _mulligan_layer != null:
 		_mulligan_layer.confirm_requested.connect(_on_mulligan_confirm_requested)
 		_mulligan_layer.confirm_anim_finished.connect(_on_mulligan_anim_finished)
+	# 指向型卡目标选择（C3 第二批）：UI/Targeting 占位容器下的虚线滑动指示线（初始隐藏）
+	_targeting_layer = get_node_or_null("../UI/Targeting") as Control
+	if _targeting_layer != null:
+		_targeting_line = TargetingLine.new()
+		_targeting_line.name = "TargetingLine"
+		_targeting_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_targeting_line.size = _targeting_layer.size
+		_targeting_layer.add_child(_targeting_line)
+		_targeting_layer.visible = false
+	# 非指向型卡「置入棋盘」的浮空层（UI 最上层，运行时建；放跟着鼠标走的幽灵卡）
+	var ui_root := get_node_or_null("../UI")
+	if ui_root != null:
+		_placing_layer = Control.new()
+		_placing_layer.name = "PlacingLayer"
+		_placing_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_placing_layer.size = get_viewport().get_visible_rect().size
+		_placing_layer.visible = false
+		ui_root.add_child(_placing_layer)
 	# 设置弹窗（C1）：齿轮开合；投降判负；「设置」选项按钮在场景里置灰占位。
 	_settings_button = get_node_or_null("../UI/SettingsButton") as Button
 	_settings_popup = get_node_or_null("../UI/SettingsPopup") as Control
@@ -324,6 +375,14 @@ func _ready() -> void:
 	# 不会触发 _enter，所以必须单独接这条信号）。
 	if _turn_controller != null and _turn_controller.has_signal(&"aim_state_changed"):
 		_turn_controller.aim_state_changed.connect(_on_aim_state_changed)
+	# 目标选择子态：左键确认 / 右键·Esc 取消（C3 第二批）
+	if _turn_controller != null and _turn_controller.has_signal(&"card_target_confirmed"):
+		_turn_controller.card_target_confirmed.connect(_on_card_target_confirmed)
+		_turn_controller.card_target_cancelled.connect(_on_card_target_cancelled)
+	# 非指向型卡「置入棋盘」摆放子态（2026-12-24）
+	if _turn_controller != null and _turn_controller.has_signal(&"card_place_clicked"):
+		_turn_controller.card_place_clicked.connect(_on_card_place_clicked)
+		_turn_controller.card_place_cancelled.connect(_on_card_place_cancelled)
 
 	_begin_match_setup() # 决定先手 + 发牌 + 进选牌期（C4）
 	_enter(phase) # 开局停在 TURN_START，让玩家从头看到一整圈
@@ -412,9 +471,10 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 
 	match p:
 		Phase.TURN_START:
-			# 敌方回合结束没有独立 TURN_END 阶段；这里补一次回合末结算（等技能系统落地
-			# 再把这段挪到正式的 TURN_END(owner=1)）。棋子已经静止、ZOC 也已结算完。
+			# 敌方回合结束没有独立 TURN_END 阶段；这里先补「回合结束」（到期修正还原），
+			# 再做回合末结算。棋子已经静止、ZOC 也已结算完。
 			if from == Phase.ENEMY_TURN:
+				_end_turn(1)
 				_settle_owner_pending_damage()
 			launch_available[0] = true # 玩家的边锁：新回合重开
 			_actor = null # 上回合的行动角色作废
@@ -424,8 +484,9 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 			_end_turn_requested = false
 		Phase.PLAYER_TURN:
 			_active_owner = 0
-			# 自己的回合开始（不是 MOTION 打完回访）：水晶 +1 并刷新（消耗的灰水晶充能完毕）；抽 1 张牌
+			# 自己的回合开始（不是 MOTION 打完回访）：turn_started → 水晶 +1 并刷新 → 抽 1 张牌
 			if from != Phase.MOTION:
+				emit_event(GameEvent.make(&"turn_started", &"game_flow", [], {owner = 0}))
 				_start_turn_mana(0)
 				_draw_for_turn(0)
 		Phase.ENEMY_TURN:
@@ -437,16 +498,27 @@ func _enter(p: Phase, from: int = NO_TRANSITION) -> void:
 			# **只有"敌方回合开始"才重开它的边锁**。从 MOTION 回来的那次是它自己刚出完手，
 			# 重开会让它一回合打两发 —— 和玩家那边是同一个坑（枢纽会被 MOTION 回访）。
 			if from != Phase.MOTION:
+				emit_event(GameEvent.make(&"turn_started", &"game_flow", [], {owner = 1}))
 				launch_available[1] = true
 				_start_turn_mana(1)
 				_draw_for_turn(1)
 		Phase.TURN_END:
 			_end_turn_requested = false # 意愿被兑现了，清掉
+			if from == Phase.PLAYER_TURN:
+				_end_turn(0)
 
 	_update_button()
 	_update_label()
 	_refresh_mana_highlight()
 	_refresh_glow_states()
+
+
+## 某方自己的回合结束：先发 `turn_ended`，再把「本回合结束到期」的 StatModifier 还原
+##（EffectResolver expire → 发 `stat_reverted`）。
+func _end_turn(owner_id: int) -> void:
+	emit_event(GameEvent.make(&"turn_ended", &"game_flow", [], {owner = owner_id}))
+	if _effect_resolver != null:
+		_effect_resolver.expire(&"turn_end", owner_id)
 
 
 func _leave(p: Phase) -> void:
@@ -458,6 +530,78 @@ func _leave(p: Phase) -> void:
 	if (p == Phase.PLAYER_TURN or p == Phase.ENEMY_TURN) \
 			and _turn_controller != null and is_instance_valid(_turn_controller):
 		_turn_controller.clear_selection()
+
+
+# ---------- 事件（C3 2026-12-24） ----------
+#
+# 事件是唯一真相：「发生了什么」都走 emit_event() 这一个出口。
+# 顺序：校验 → 记 BattleLog → Presenter 同步演 → intent 类交 EffectResolver 落地。
+# 校验失败：push_error + 记 BattleLog.errors（探针断言 errors 为空）→ 返回 false，不入日志不派发。
+
+## 发一条事件。返回是否通过校验并入日志。
+func emit_event(e: GameEvent) -> bool:
+	var reason := EventRegistry.validate(e)
+	if reason != "":
+		push_error("GameFlow.emit_event: " + reason)
+		if _battle_log != null:
+			_battle_log.errors.append({
+				type = e.type if e != null else &"", reason = reason,
+			})
+		return false
+	if _battle_log != null:
+		_battle_log.events.append(e)
+	if _presenter != null:
+		_presenter.present(e)
+	if EventRegistry.category(e.type) == EventRegistry.CATEGORY_INTENT:
+		if e.type == &"draw_intent":
+			_handle_draw_intent(e)
+		elif _effect_resolver != null:
+			_last_intent_result = _effect_resolver.resolve(e)
+	return true
+
+
+## 只读访问事件流水（探针 / 调试）。
+func battle_log() -> BattleLog:
+	return _battle_log
+
+
+## 纯表现事件：cue{key, ...}。data 里放落点 / 方向快照（世界坐标），不留节点引用。
+func _emit_cue(key: StringName, data: Dictionary = {}) -> void:
+	var payload := {key = key}
+	for k in data:
+		payload[k] = data[k]
+	emit_event(GameEvent.make(&"cue", &"game_flow", [], payload))
+
+
+## 棋子的稳定 id：`piece:<owner>:<slot>`（可序列化、reset 不变；事件里只存 id，不存节点）。
+func piece_id_of(piece: Node) -> StringName:
+	if piece == null:
+		return &""
+	return StringName("piece:%d:%d" % [int(piece.get("owner_id")), int(piece.get("slot_index"))])
+
+
+func _piece_of_id(id: StringName) -> Node2D:
+	for node in _pieces:
+		if not is_instance_valid(node):
+			continue
+		if piece_id_of(node) == id:
+			return node as Node2D
+	return null
+
+
+## 某一方全部棋子的稳定 id（按 slot 升序，确定性顺序）。
+func piece_ids_of(owner_id: int) -> Array[StringName]:
+	var entries: Array = []
+	for node in _pieces:
+		if not is_instance_valid(node):
+			continue
+		if int(node.get("owner_id")) == owner_id:
+			entries.append([int(node.get("slot_index")), piece_id_of(node)])
+	entries.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
+	var out: Array[StringName] = []
+	for entry in entries:
+		out.append(entry[1])
+	return out
 
 
 # ---------- 对外 ----------
@@ -492,6 +636,9 @@ func _start_turn_mana(owner_id: int) -> void:
 	mana_max[owner_id] = new_max
 	mana[owner_id] = new_max
 	mana_changed.emit(owner_id, mana[owner_id], mana_max[owner_id])
+	emit_event(GameEvent.make(&"mana_changed", &"game_flow", [], {
+		owner = owner_id, mana = mana[owner_id], mana_max = mana_max[owner_id],
+	}))
 	_refresh_mana_hud()
 
 
@@ -505,6 +652,9 @@ func spend_mana(owner_id: int, amount: int) -> bool:
 		return false
 	mana[owner_id] -= amount
 	mana_changed.emit(owner_id, mana[owner_id], mana_max[owner_id])
+	emit_event(GameEvent.make(&"mana_changed", &"game_flow", [], {
+		owner = owner_id, mana = mana[owner_id], mana_max = mana_max[owner_id],
+	}))
 	_refresh_mana_hud()
 	return true
 
@@ -858,6 +1008,10 @@ func unregister_piece(p: Node) -> void:
 func request_end_turn() -> void:
 	if match_over or is_ui_locked():
 		return
+	if _targeting_hand_index >= 0:
+		_cancel_card_targeting() # 结束回合 / 发射 = 放弃正在选的目标（不扣费）
+	if _placing_hand_index >= 0:
+		_cancel_card_placing() # 结束回合 / 发射 = 放下正在摆放的牌（弹回手牌）
 	if phase == Phase.PLAYER_TURN or phase == Phase.MOTION or phase == Phase.ENEMY_TURN:
 		_end_turn_requested = true
 
@@ -866,6 +1020,14 @@ func request_end_turn() -> void:
 ##
 ## 棋子那边的快照是它在 `_ready` 时自己存的，所以"初始位置/血量/攻击力"就是你在编辑器里摆的值。
 func reset_match() -> void:
+	# 0. 效果地基复位：清 StatModifier / 待发 ZOC 倍率（先于棋子 reset_to_home，且不写棋子数值）
+	if _effect_resolver != null:
+		_effect_resolver.reset()
+	if _targeting_hand_index >= 0:
+		_cancel_card_targeting() # 正在选目标时重置：退出目标选择
+	if _placing_hand_index >= 0:
+		_cancel_card_placing(true) # 正在摆放时重置：立即清掉幽灵卡
+
 	# 1. 棋子：位置 / 自转 / 速度 / 血量 / 攻击力 / 朝向 / 动画 / 蓄力 / 选中 / 描边
 	for node in _pieces:
 		if is_instance_valid(node) and node.has_method(&"reset_to_home"):
@@ -925,6 +1087,10 @@ func reset_match() -> void:
 	phase_changed.emit(from, Phase.TURN_START)
 	_update_owner_hp_label()
 
+	# 7. 重置过程产生的事件（重新发牌等）不进新一局的事件流水
+	if _battle_log != null:
+		_battle_log.clear()
+
 
 # ---------- 卡牌（C2 2026-12-22） ----------
 #
@@ -934,8 +1100,9 @@ func reset_match() -> void:
 #   · 它 MUST NOT 把"每回合一次发射"变成可累加的次数资源
 #   · 0 费卡使"还能操作"永不为空，所以回合结束只能由按钮显式声明
 #
-# C2 只做「费用 / 手牌流转」：效果出口 `_resolve_card_effect` 是空壳，C3 按 effect_id 查
-# 效果注册表经 EffectResolver 落地（含目标选择）。
+# C2 做「费用 / 手牌流转」；C3 起 `_resolve_card_effect` 按 effect_id 查效果注册表，
+## handler 产出 intent 事件 → `emit_event()` 单出口 → `EffectResolver` 落地。
+## 目标选择 UI 尚未接（下一步）；本批指向型卡要求 `play_card(hand_index, target)` 显式带合法目标。
 
 ## 这张手牌此刻能不能打（play_card 与「抓牌丢棋盘」共用同一套门槛）。
 func can_play_card(hand_index: int) -> bool:
@@ -948,33 +1115,477 @@ func can_play_card(hand_index: int) -> bool:
 	if hand_index < 0 or hand_index >= _card_system.hand[0].size():
 		return false
 	var card: CardDef = _card_system.hand[0][hand_index]
-	return card != null and mana[0] >= card.cost
-
-
-## 玩家使用手牌里的第 hand_index 张牌。返回是否真的打出了。
-## 要求我方行动窗口（PLAYER_TURN、本回合未发射、无表现/弹窗在播）、费用足够。
-## 成功：移出手牌进弃牌 → 扣费（花不起时不扣）→ 占位效果 → 返回 true。
-func play_card(hand_index: int, _target: Variant = null) -> bool:
-	if not can_play_card(hand_index):
+	if card == null or mana[0] < card.cost:
 		return false
-	var card: CardDef = _card_system.hand[0][hand_index]
-	if not _card_system.remove_from_hand(0, hand_index):
+	# 指向型：无合法目标则牌不可打出（PLAN C3）
+	if card.target_rule != &"" and _legal_target_ids(card, 0).is_empty():
 		return false
-	if card.cost > 0:
-		spend_mana(0, card.cost)
-	if _turn_controller != null and is_instance_valid(_turn_controller) 			and _turn_controller.has_method(&"clear_selection"):
-		_turn_controller.clear_selection() # 出牌时收起棋盘选中/瞄准
-	_resolve_card_effect(card, _target)
 	return true
 
 
-## 卡牌效果出口（C2 空壳）。C3：按 CardDef.effect_id 查效果注册表 → 产出事件 → EffectResolver 落地。
-func _resolve_card_effect(_card: CardDef, _target: Variant) -> void:
-	pass
+## 指向型卡牌的合法目标 id（按 slot 升序）。0 血棋子仍是合法目标：
+##   · `any_piece`   → 全部 6 枚（己方 3 + 对方 3；**伤害 / 治疗卡 2026-12-24 起可对敌我使用**）
+##   · `enemy_piece` → 对方全部棋子（含 0 血；伤害进待结算池）
+##   · `ally_piece`  → 己方全部棋子（含 0 血 / 满血；治疗可把 0 血奶回，满血实际回复 0）
+## 未知 rule → []（并警告）。
+func _legal_target_ids(card: CardDef, owner_id: int) -> Array[StringName]:
+	if card == null:
+		return []
+	match card.target_rule:
+		&"any_piece":
+			var all_ids: Array[StringName] = []
+			all_ids.append_array(piece_ids_of(owner_id))
+			all_ids.append_array(piece_ids_of(1 - owner_id))
+			return all_ids
+		&"enemy_piece":
+			return piece_ids_of(1 - owner_id)
+		&"ally_piece":
+			return piece_ids_of(owner_id)
+		&"":
+			return []
+		_:
+			push_warning("GameFlow._legal_target_ids: 未知的 target_rule：%s" % card.target_rule)
+			return []
 
 
+## 把 target 参数（棋子节点 / 棋子 id 字符串）归一成合法目标 id；不合法 = &""。
+func _normalize_card_target(card: CardDef, target: Variant) -> StringName:
+	var ids := _legal_target_ids(card, 0)
+	if ids.is_empty():
+		return &""
+	var id: StringName = &""
+	if target is Node:
+		if not is_instance_valid(target):
+			return &""
+		id = piece_id_of(target)
+	elif typeof(target) == TYPE_STRING_NAME or typeof(target) == TYPE_STRING:
+		id = StringName(target)
+	else:
+		return &""
+	return id if ids.has(id) else &""
+
+
+## 玩家使用手牌里的第 hand_index 张牌。返回是否真的打出了。
+## 要求我方行动窗口（PLAYER_TURN、本回合未发射、无表现/弹窗在播）、费用足够；
+## 指向型卡必须给合法目标（target = 棋子节点或棋子 id），否则返回 false（不扣费、不动手牌、不发事件）。
+## 成功：移出手牌进弃牌（card_discarded）→ 扣费（mana_changed）→ 发 card_played
+## → 按 effect_id 查效果注册表 → 逐个发 intent 事件 → 返回 true。
+func play_card(hand_index: int, target: Variant = null) -> bool:
+	if not can_play_card(hand_index):
+		return false
+	var card: CardDef = _card_system.hand[0][hand_index]
+	var target_ids: Array[StringName] = []
+	if card.target_rule != &"":
+		var target_id := _normalize_card_target(card, target)
+		if target_id == &"":
+			return false
+		target_ids.append(target_id)
+	if not _card_system.remove_from_hand(0, hand_index):
+		return false
+	emit_event(GameEvent.make(&"card_discarded", &"game_flow", [], {
+		owner = 0, card_id = card.id, reason = &"played",
+	}))
+	if card.cost > 0:
+		spend_mana(0, card.cost)
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"clear_selection"):
+		_turn_controller.clear_selection() # 出牌时收起棋盘选中/瞄准
+	var played := GameEvent.make(&"card_played",
+			StringName("card:%s" % String(card.id)), target_ids, {
+		owner = 0, card_id = card.id, presentation_key = card.presentation_key,
+	})
+	emit_event(played)
+	_resolve_card_effect(card, target_ids, played)
+	return true
+
+
+## 卡牌效果出口：按 CardDef.effect_id 查效果注册表 → handler 产出 intent 事件 → 逐个 emit_event。
+## 核心不出现卡名 / effect_id 分支；handler 缺失只记错不崩（牌已消耗，结算不受阻）。
+func _resolve_card_effect(card: CardDef, target_ids: Array[StringName], played: GameEvent) -> void:
+	if _effect_registry == null or card.effect_id == &"":
+		return
+	var handler: RefCounted = _effect_registry.get_handler(card.effect_id)
+	if handler == null:
+		push_warning("GameFlow: effect_id 没有注册 handler：%s（card=%s）" % [card.effect_id, card.id])
+		if _battle_log != null:
+			_battle_log.errors.append({
+				type = &"effect_missing", effect_id = card.effect_id, card_id = card.id,
+			})
+		return
+	var ctx := {
+		owner = 0,
+		card_id = card.id,
+		source = StringName("card:%s" % String(card.id)),
+		params = card.effect_params,
+		targets = target_ids,
+		ally_ids = piece_ids_of(0),
+		enemy_ids = piece_ids_of(1),
+		presentation_key = card.presentation_key,
+		cause = played,
+	}
+	var intents: Array = handler.call(&"produce", ctx)
+	for ev in intents:
+		if ev is GameEvent:
+			emit_event(ev)
+
+
+## 手牌点击（Button.pressed）：常规路径已被 `_on_hand_card_pressed` 按下即接管（吞掉 pressed），
+## 这里只是兜底 / 探针直调入口 —— 指向型进目标选择，非指向型进摆放（都要再确认一次才执行）。
 func _on_hand_card_clicked(index: int) -> void:
-	play_card(index)
+	if _targeting_hand_index == index:
+		_cancel_card_targeting() # 再点同一张 = 撤回（不扣费）
+		return
+	if _targeting_hand_index >= 0:
+		_cancel_card_targeting() # 点别的牌 = 先撤掉当前目标选择
+	if _placing_hand_index >= 0:
+		_cancel_card_placing() # 同理：先撤掉正在摆放的牌
+	if not can_play_card(index):
+		return
+	var card: CardDef = _card_system.hand[0][index]
+	if card == null:
+		return
+	if card.target_rule != &"":
+		_begin_card_targeting(index, card) # 指向型：进入目标选择（不扣费）
+		return
+	_begin_card_placing(index, card) # 非指向型：进入摆放（置入棋盘才执行，2026-12-24）
+
+
+## 手牌被按下（HandView.card_pressed，早于松手；长按 / 单击都能走这条路）：
+##   · 正在摆放的牌被再按一次 → 撤回（弹回原位）
+##   · 正在选目标的手牌被再按一次 → 撤回（不扣费）
+##   · 按到别的牌 → 先撤掉当前的摆放 / 目标选择
+##   · 指向型且可打出 → **按下即进入目标选择**（不扣费），并让 HandView 放弃本次按压/拖拽判定
+##   · 非指向型且可打出 → **按下即拿起摆放**（幽灵卡跟鼠标；置入棋盘松手 / 再次点击才执行，2026-12-24）
+func _on_hand_card_pressed(index: int) -> void:
+	if _placing_hand_index == index:
+		_cancel_card_placing()
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.call(&"cancel_press")
+		return
+	if _placing_hand_index >= 0:
+		_cancel_card_placing()
+	if _targeting_hand_index == index:
+		_cancel_card_targeting()
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.call(&"cancel_press")
+		return
+	if _targeting_hand_index >= 0:
+		_cancel_card_targeting()
+	if not can_play_card(index):
+		return
+	var card: CardDef = _card_system.hand[0][index]
+	if card == null:
+		return
+	if card.target_rule != &"":
+		if _begin_card_targeting(index, card):
+			if _hand_view != null and is_instance_valid(_hand_view):
+				_hand_view.call(&"cancel_press") # 接管：清按压/拖拽判定 + 吞掉松手那次 pressed
+		return
+	if _begin_card_placing(index, card):
+		if _hand_view != null and is_instance_valid(_hand_view):
+			_hand_view.call(&"cancel_press") # 接管：清按压/拖拽判定 + 吞掉松手那次 pressed
+
+
+# ---------- 指向型卡目标选择（C3 第二批 2026-12-24） ----------
+#
+# 点手牌里的指向型卡 → 进入目标选择（TurnController 子态 CARD_TARGET）：
+#   · 合法目标 = 红（GlowPalette.TARGET）；当前悬停的合法目标 = 黄（SELECTED）；其余不亮
+#   · 手牌自身黄光；UI/Targeting 画「虚线滑动」指示线：从卡牌上沿出发指向鼠标，
+#     悬停合法目标时吸附到目标并变黄
+#   · 左键点合法目标 → play_card(index, target)；右键 / Esc / 再点同一张 / 状态失效 → 取消（不扣费）
+
+func _begin_card_targeting(index: int, card: CardDef) -> bool:
+	var ids := _legal_target_ids(card, 0)
+	var targets: Array = []
+	for id in ids:
+		var p := _piece_of_id(id)
+		if p != null:
+			targets.append(p)
+	if targets.is_empty():
+		return false
+	_targeting_hand_index = index
+	_targeting_card = card
+	if _hand_view != null and is_instance_valid(_hand_view):
+		_hand_view.set_card_targeting(index, true)
+		_hand_view.set_hover_preview_suppressed(true) # 选中期间所有手牌不进预览状态
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"begin_card_target"):
+		_turn_controller.call(&"begin_card_target", targets)
+	if _targeting_layer != null:
+		_targeting_layer.visible = true
+	_hover_card_cost = 0
+	_refresh_mana_highlight()
+	_update_targeting_line()
+	return true
+
+
+func _cancel_card_targeting() -> void:
+	if _targeting_hand_index < 0:
+		return
+	var idx := _targeting_hand_index
+	_targeting_hand_index = -1
+	_targeting_card = null
+	if _hand_view != null and is_instance_valid(_hand_view):
+		_hand_view.set_card_targeting(idx, false)
+		_hand_view.set_hover_preview_suppressed(false) # 退出选中 → 悬停预览恢复
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"end_card_target"):
+		_turn_controller.end_card_target()
+	if _targeting_layer != null:
+		_targeting_layer.visible = false
+	if _targeting_line != null:
+		_targeting_line.clear_line()
+	_refresh_glow_states()
+
+
+## 目标选择是否仍然有效（牌还在原下标 / 还是同一张 / 此刻还能打）。失效 → 自动取消。
+func _targeting_still_valid() -> bool:
+	if _targeting_hand_index < 0 or _card_system == null or _targeting_card == null:
+		return false
+	if _targeting_hand_index >= _card_system.hand[0].size():
+		return false
+	if _card_system.hand[0][_targeting_hand_index] != _targeting_card:
+		return false
+	return can_play_card(_targeting_hand_index)
+
+
+func _on_card_target_confirmed(piece: Node2D) -> void:
+	if _targeting_hand_index < 0:
+		return
+	var idx := _targeting_hand_index
+	_cancel_card_targeting() # 先退场（状态回 NONE / 隐藏指示线 / 收掉卡牌黄光）
+	play_card(idx, piece)
+
+
+func _on_card_target_cancelled() -> void:
+	_cancel_card_targeting()
+
+
+# ---------- 非指向型卡「置入棋盘」摆放（2026-12-24） ----------
+#
+# 非指向型卡不再「点下立刻打出」：按下即拿起 → 一张幽灵卡跟着鼠标走（UI/PlacingLayer）：
+#   · 按住拖进棋盘松手 → 置入棋盘 = 执行（play_card → 停滞 → 燃烧）
+#   · 单击拿起（松手还在手牌区）→ 粘滞摆放：鼠标移进棋盘后再次点击 → 执行
+#   · 在棋盘外（非手牌区）松手 / 棋盘外点击 / 右键 / Esc / 再按同一张 → 取消：幽灵卡弹回原位
+# 原槽位手牌压暗「留底」；不改任何规则（执行仍走同一个 play_card，门槛仍走 can_play_card）。
+
+func _begin_card_placing(index: int, card: CardDef) -> bool:
+	if card == null or _placing_hand_index >= 0 or _targeting_hand_index >= 0:
+		return false
+	if not can_play_card(index):
+		return false
+	_placing_hand_index = index
+	_placing_card = card
+	_placing_armed_release = true # 还按着鼠标：首次松手时判定落点
+	# 幽灵卡：摆放层上的纯展示卡（不交互、不预览、不拖拽）
+	var ghost: CardWidget = CARD_WIDGET_SCENE.instantiate()
+	ghost.hover_preview_enabled = false
+	ghost.drag_by_mouse_enabled = false
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.focus_mode = Control.FOCUS_NONE
+	if _placing_layer != null:
+		_placing_layer.add_child(ghost)
+	else:
+		add_child(ghost)
+	ghost.size = Vector2(CardWidget.CARD_W, CardWidget.CARD_H)
+	ghost.pivot_offset = Vector2(CardWidget.CARD_W, CardWidget.CARD_H) * 0.5
+	ghost.setup(card, -1)
+	ghost.set_playable(false)
+	_placing_ghost = ghost
+	if _hand_view != null and is_instance_valid(_hand_view):
+		var origin_w: CardWidget = _hand_view.card_widget_at(index)
+		if origin_w != null:
+			origin_w.end_hover_preview() # 预览卡牌消失（与指向型一致）
+		_hand_view.set_card_dimmed(index, true)
+		_hand_view.set_hover_preview_suppressed(true) # 摆放（选中）期间所有手牌不进预览状态
+	if _placing_layer != null:
+		_placing_layer.visible = true
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"begin_card_placing"):
+		_turn_controller.call(&"begin_card_placing")
+	_hover_card_cost = 0
+	_refresh_mana_highlight()
+	_update_placing_ghost()
+	return true
+
+
+## 当前鼠标在屏幕（UI/画布）坐标：世界坐标（TurnController 每帧喂的）经相机变换得到。
+func _mouse_screen_pos() -> Vector2:
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"last_mouse_position"):
+		return get_viewport().get_canvas_transform() * _turn_controller.call(&"last_mouse_position")
+	return get_viewport().get_mouse_position()
+
+
+## 幽灵卡跟鼠标（居中）；棋盘内正常亮度（能放下），棋盘外半透明（松手会弹回）。
+func _update_placing_ghost() -> void:
+	if _placing_ghost == null or not is_instance_valid(_placing_ghost):
+		return
+	var center := _mouse_screen_pos()
+	_placing_ghost.position = center - Vector2(CardWidget.CARD_W, CardWidget.CARD_H) * 0.5
+	var in_board: bool = board_screen_rect().has_point(center)
+	_placing_ghost.modulate = Color(1, 1, 1, 1.0 if in_board else 0.65)
+
+
+## 摆放是否仍然有效（牌还在原下标 / 还是同一张 / TurnController 仍在摆放子态 / 此刻还能打）。
+func _placing_still_valid() -> bool:
+	if _placing_hand_index < 0 or _card_system == null or _placing_card == null:
+		return false
+	if _placing_hand_index >= _card_system.hand[0].size():
+		return false
+	if _card_system.hand[0][_placing_hand_index] != _placing_card:
+		return false
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"is_card_placing") \
+			and not bool(_turn_controller.call(&"is_card_placing")):
+		return false
+	return can_play_card(_placing_hand_index)
+
+
+## 清摆放状态（字段 / 原槽位压暗 / TurnController 子态 / 摆放层）。幽灵卡由调用方处置。
+func _clear_card_placing_state() -> void:
+	var idx := _placing_hand_index
+	_placing_hand_index = -1
+	_placing_card = null
+	_placing_ghost = null
+	_placing_armed_release = false
+	if idx >= 0 and _hand_view != null and is_instance_valid(_hand_view):
+		_hand_view.set_card_dimmed(idx, false)
+		_hand_view.set_hover_preview_suppressed(false) # 退出摆放 → 悬停预览恢复
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"end_card_placing"):
+		_turn_controller.call(&"end_card_placing")
+	if _placing_layer != null:
+		_placing_layer.visible = false
+	_refresh_glow_states()
+
+
+## 首次按住后的松手判定（_process 里轮询到鼠标松开时调；screen_pos = 屏幕坐标）。
+##   棋盘内 → 置入棋盘 = 执行；手牌区（没怎么拖 = 单击「拿起」）→ 留在粘滞摆放等再次点击；
+##   其他地方 → 弹回手牌原位。
+func _on_placing_released_at(screen_pos: Vector2) -> void:
+	if _placing_hand_index < 0:
+		return
+	if board_screen_rect().has_point(screen_pos):
+		_confirm_card_placing()
+		return
+	if _hand_view != null and is_instance_valid(_hand_view) \
+			and _hand_view.get_global_rect().has_point(screen_pos):
+		return # 粘滞摆放：等鼠标进棋盘后再次点击
+	_cancel_card_placing()
+
+
+## 粘滞摆放中在棋盘 / 别处点了一下（TurnController CARD_PLACE 子态 → card_place_clicked）。
+func _on_card_place_clicked(world_pos: Vector2) -> void:
+	if _placing_hand_index < 0:
+		return
+	var screen: Vector2 = get_viewport().get_canvas_transform() * world_pos
+	if board_screen_rect().has_point(screen):
+		_confirm_card_placing()
+	else:
+		_cancel_card_placing()
+
+
+func _on_card_place_cancelled() -> void:
+	_cancel_card_placing()
+
+
+## 确认置入棋盘：先退场（恢复原槽位 / 退子态），再走与点击出牌同一个 play_card。
+## 幽灵卡留在落点：沿用抓牌丢棋盘的「停滞 → 燃烧」表现（无头探针直接释放）。
+func _confirm_card_placing() -> void:
+	if _placing_hand_index < 0:
+		return
+	var idx := _placing_hand_index
+	var ghost := _placing_ghost
+	var animate: bool = not _anim_instant() and ghost != null and is_instance_valid(ghost) \
+			and _card_preview_layer != null and is_instance_valid(_card_preview_layer)
+	if animate:
+		ghost.reparent(_card_preview_layer, true) # 先挪出摆放层（清状态会收起摆放层）
+	_clear_card_placing_state()
+	if not play_card(idx):
+		if ghost != null and is_instance_valid(ghost):
+			ghost.queue_free()
+		return
+	if ghost == null or not is_instance_valid(ghost):
+		return
+	if not animate:
+		ghost.queue_free()
+		return
+	ghost.modulate = Color.WHITE
+	ghost.hover_preview_enabled = false
+	ghost.drag_by_mouse_enabled = false
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.focus_mode = Control.FOCUS_NONE
+	ghost.z_index = 0
+	_burn_dropped_card(ghost)
+
+
+## 取消摆放：幽灵卡弹回手牌原槽位后释放（instant = 重置时立刻清掉）。
+func _cancel_card_placing(instant: bool = false) -> void:
+	if _placing_hand_index < 0:
+		return
+	var idx := _placing_hand_index
+	var ghost := _placing_ghost
+	var total: int = _card_system.hand[0].size() if _card_system != null else 0
+	var origin := Vector2.ZERO
+	if _hand_view != null and is_instance_valid(_hand_view) and total > 0:
+		origin = _hand_view.slot_center_global(clampi(idx, 0, total - 1), total)
+	var animate: bool = not instant and not _anim_instant() and ghost != null \
+			and is_instance_valid(ghost) and _card_preview_layer != null \
+			and is_instance_valid(_card_preview_layer)
+	if animate:
+		ghost.reparent(_card_preview_layer, true) # 先挪出摆放层（清状态会收起摆放层）
+	_clear_card_placing_state()
+	if ghost == null or not is_instance_valid(ghost):
+		return
+	if not animate:
+		ghost.queue_free()
+		return
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.focus_mode = Control.FOCUS_NONE
+	var tw := ghost.create_tween().set_parallel(true).set_ease(Tween.EASE_OUT) \
+			.set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(ghost, "position",
+			origin - Vector2(CardWidget.CARD_W, CardWidget.CARD_H) * 0.5, 0.18)
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.18)
+	tw.finished.connect(ghost.queue_free)
+
+
+## 每帧（目标选择期间）：更新指示线端点 —— 起点 = 卡牌上沿中点；终点 = 鼠标（世界→屏幕）；
+## 悬停合法目标时吸附到目标视觉中心并变黄。
+func _update_targeting_line() -> void:
+	if _targeting_hand_index < 0 or _targeting_line == null or _hand_view == null \
+			or _card_system == null:
+		return
+	var total: int = _card_system.hand[0].size()
+	if total <= 0:
+		return
+	var idx: int = clampi(_targeting_hand_index, 0, total - 1)
+	var from_pos: Vector2 = _hand_view.slot_center_global(idx, total) # 卡牌中心
+	var canvas_xf := get_viewport().get_canvas_transform()
+	var to_pos: Vector2 = canvas_xf * _turn_controller.call(&"last_mouse_position") \
+			if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"last_mouse_position") \
+			else get_viewport().get_mouse_position()
+	var color: Color = GlowPalette.TARGET
+	if _turn_controller != null and is_instance_valid(_turn_controller) \
+			and _turn_controller.has_method(&"card_target_hovered_piece"):
+		var hovered: Node2D = _turn_controller.call(&"card_target_hovered_piece")
+		if hovered != null and is_instance_valid(hovered):
+			to_pos = canvas_xf * _visual_center_of(hovered)
+			color = GlowPalette.SELECTED
+	_targeting_line.set_line(from_pos, to_pos, color)
+
+
+## 拖牌落点命中的合法目标（屏幕坐标 → 世界坐标 → hit_test）。没有 = null。
+func _legal_target_at_screen(card: CardDef, screen_pos: Vector2) -> Node2D:
+	var world: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * screen_pos
+	var ids := _legal_target_ids(card, 0)
+	for id in ids:
+		var p := _piece_of_id(id)
+		if p != null and p.has_method(&"hit_test") and bool(p.call(&"hit_test", world)):
+			return p
+	return null
 
 
 ## 棋盘在屏幕上的矩形（世界 table_rect 经相机变换）。抓牌丢棋盘用它判落点。
@@ -998,14 +1609,26 @@ func board_screen_rect() -> Rect2:
 func _on_hand_card_dropped(index: int, widget: CardWidget, drop_pos: Vector2) -> void:
 	if widget == null or not is_instance_valid(widget):
 		return
+	if _targeting_hand_index >= 0:
+		_cancel_card_targeting() # 拖牌打断目标选择
 	var in_board: bool = board_screen_rect().has_point(drop_pos)
 	if not in_board or not can_play_card(index):
 		if _hand_view != null and is_instance_valid(_hand_view):
 			_hand_view.return_dragged_widget(widget)
 		return
+	var card: CardDef = _card_system.hand[0][index]
+	var target: Variant = null
+	if card != null and card.target_rule != &"":
+		# 指向型卡（C3 第二批）：落点必须命中一个合法目标棋子；拖到空处 = 归还手牌
+		target = _legal_target_at_screen(card, drop_pos)
+		if target == null:
+			if _hand_view != null and is_instance_valid(_hand_view):
+				_hand_view.return_dragged_widget(widget)
+			return
 	if _hand_view != null and is_instance_valid(_hand_view):
 		_hand_view.detach_widget(widget) # 刷新手牌时别把它 free 掉
-	if not play_card(index):
+	var played_ok: bool = play_card(index, target) if target != null else play_card(index)
+	if not played_ok:
 		if _hand_view != null and is_instance_valid(_hand_view):
 			_hand_view.return_dragged_widget(widget)
 		return
@@ -1036,6 +1659,8 @@ func _burn_dropped_card(w: CardWidget) -> void:
 		w.queue_free()
 
 
+## 悬停某张手牌 → 记录它的费用（水晶蓝光「预览费用」）。**选中（选目标 / 摆放）期间照旧生效**：
+## 蓝光规则不随选中状态改变（用户 2026-12-24：选中卡牌时预览效果不应整体失效）。
 func _on_hand_card_hover(index: int, on: bool) -> void:
 	if on and _card_system != null and index >= 0 and index < _card_system.hand[0].size():
 		var c: CardDef = _card_system.hand[0][index]
@@ -1084,6 +1709,10 @@ func _refresh_card_ui() -> void:
 		_enemy_deck_count.text = str(_card_system.deck[1].size())
 	_refresh_mana_highlight()
 	_refresh_glow_states() # 手牌变了（新建的控件默认不亮）→ 重新按 can_play_card 裁决绿光
+	if _targeting_hand_index >= 0 and _hand_view != null and is_instance_valid(_hand_view):
+		_hand_view.set_card_targeting(_targeting_hand_index, true) # 重建后补回目标黄光
+	if _placing_hand_index >= 0 and _hand_view != null and is_instance_valid(_hand_view):
+		_hand_view.set_card_dimmed(_placing_hand_index, true) # 重建后补回摆放压暗
 
 
 # ---------- 对局开始 / 选牌期 / 抽牌动效（C4 2026-12-23） ----------
@@ -1209,20 +1838,52 @@ func debug_skip_mulligan(first_owner_override: int = -1) -> void:
 
 ## 某方回合开始的抽牌（从 CardSystem 拿结果，非无头下播动效）。
 func _draw_for_turn(owner_id: int) -> void:
-	if _card_system == null:
-		return
+	_draw_cards_with_fx(owner_id, CardSystem.DRAW_PER_TURN)
+
+
+## 统一抽牌包装：抽牌 → 发 card_drawn / card_discarded 事件 → 播（或瞬间完成）动效。
+## 回合开始抽牌与 `draw_intent`（洞察）都走这里。
+func _draw_cards_with_fx(owner_id: int, count: int) -> Array:
+	if _card_system == null or count <= 0:
+		return []
 	_suppress_card_refresh = true
-	var results: Array = _card_system.draw_cards(owner_id, CardSystem.DRAW_PER_TURN)
+	var results: Array = _card_system.draw_cards(owner_id, count)
 	_suppress_card_refresh = false
+	_emit_draw_events(owner_id, results)
 	if _anim_instant():
 		_pending_player_hide = 0
 		_pending_enemy_hide = 0
 		_refresh_card_ui()
-		return
+		return results
 	if owner_id == 0:
 		_play_player_draw_animation(results)
 	else:
 		_play_enemy_draw_animation(results)
+	return results
+
+
+## 每次抽牌结果 → `card_drawn`；burn（满手溢出直接进弃牌）再发一条 `card_discarded`。
+func _emit_draw_events(owner_id: int, results: Array) -> void:
+	for r in results:
+		var card: CardDef = r.get("card")
+		if card == null:
+			continue
+		var outcome: StringName = r.get("outcome", &"")
+		emit_event(GameEvent.make(&"card_drawn", &"game_flow", [], {
+			owner = owner_id, card_id = card.id, outcome = outcome,
+		}))
+		if outcome == &"burn":
+			emit_event(GameEvent.make(&"card_discarded", &"game_flow", [], {
+				owner = owner_id, card_id = card.id, reason = &"burn",
+			}))
+
+
+func _handle_draw_intent(e: GameEvent) -> void:
+	var owner_id: int = int(e.payload.get("owner", -1))
+	var count: int = int(e.payload.get("count", 0))
+	if owner_id < 0 or owner_id > 1 or count <= 0:
+		return
+	_draw_cards_with_fx(owner_id, count)
 
 
 ## 我方抽牌演出（D 2026-12-23 改）：
@@ -1359,46 +2020,48 @@ func _resolve_collision(a: RigidBody2D, b: RigidBody2D) -> void:
 	var dealt_ab := _exchange(a, b)
 	var dealt_ba := _exchange(b, a)
 	var worst := maxi(dealt_ab, dealt_ba)
-	_shake_for_damage(worst)
+	if worst > 0:
+		_emit_cue(&"shake", {amount = worst})
 	# 刀光 = 造成伤害的表演，单向（行动角色 → 被撞者，和 attack/be_hit 同一约定）。
 	# 没打出伤害（atk <= 0）就不演"造成伤害"。
 	if dealt_ab > 0:
-		_play_slash(a, b)
+		_emit_cue(&"slash", {from = _visual_center_of(a), to = _visual_center_of(b)})
 
 
-## 把 amount 点伤害打到 defender 身上。**伤害去向的唯一出口**（碰撞与 ZOC 共用）。
+## 把 amount 点伤害打到 defender 身上。**伤害去向的唯一入口**（碰撞 / ZOC / 卡牌共用）：
+## 这里只造一条 `damage_intent` 事件走 `emit_event()`，实际落地归 `EffectResolver`。
 ##
-## 2026-12-14 口径：
+## 2026-12-14 口径（由 EffectResolver 执行）：
 ##   · 角色还有血：扣角色血；**造成 0 血那一下的溢出丢弃**。
 ##   · 角色已 0 血：伤害不再扣角色，也不当场扣归属方；进入**该棋子所属归属方**的待结算池，
 ##     回合末统一打到归属方血量上。
-##   · 碰撞 / ZOC / 技能都走同一条路，不再区分来源（技能伤害以后也接这里）。
 ## 返回本次实际“落地”的伤害量：扣血时 = 扣掉的血量；0 血时 = 进入待结算池的伤害。
-func _apply_damage_to(defender: RigidBody2D, amount: int) -> int:
-	if amount <= 0:
+## 前两个参数保持旧签名（探针直接 call("_apply_damage_to", target, amount) 仍可用）。
+func _apply_damage_to(defender: RigidBody2D, amount: int,
+		source_kind: StringName = &"generic", source: StringName = &"game_flow",
+		source_owner: int = -1, multiplier: int = 1) -> int:
+	if defender == null or not is_instance_valid(defender) or amount <= 0:
 		return 0
-	if defender.hp <= 0:
-		add_owner_pending_damage(defender.owner_id, amount)
-		_play_explosion(defender) # 已 0 血再挨打（伤害进待结算池）
-		return amount
-	var absorbed: int = mini(amount, defender.hp)
-	defender.hp -= absorbed
-	if defender.hp <= 0:
-		_play_explosion(defender) # 这一下打到 0 血
-	return absorbed
+	var payload := {amount = amount, source_kind = source_kind, source_owner = source_owner}
+	if multiplier > 1:
+		payload["multiplier"] = multiplier
+	var intent := GameEvent.make(&"damage_intent", source, [piece_id_of(defender)], payload)
+	if not emit_event(intent):
+		return 0
+	return int(_last_intent_result.get("dealt", 0))
 
 
 ## attacker 打 defender 一次。伤害 = 攻击方 atk（类型克制已彻底删除，2026-12-14）。
 ##
-## ⚠️ **这里只管数值，不碰表现**。返回**实际打出的伤害量**，由调用方决定怎么表现
-## （抖动档位）；动画由调用方按"谁是行动角色"决定（见 `_resolve_collision`）。
+## ⚠️ **这里只管数值，不碰表现**。返回**实际打出的伤害量**（原始 atk，抖动口径用它），
+## 由调用方决定怎么表现（抖动档位）；动画由调用方按"谁是行动角色"决定（见 `_resolve_collision`）。
 ## 曾经把 `play_attack/play_be_hit` 写在这里，结果：它在同一帧被调用两次，
 ## 后一次把前一次覆盖掉 —— 攻击方播了 be_hit、被撞的播了 attack，完全反了。
 func _exchange(attacker: RigidBody2D, defender: RigidBody2D) -> int:
 	var dmg: int = attacker.atk
 	if dmg <= 0:
 		return 0
-	_apply_damage_to(defender, dmg)
+	_apply_damage_to(defender, dmg, &"collision", piece_id_of(attacker), int(attacker.owner_id))
 	return dmg
 
 
@@ -1527,20 +2190,32 @@ func _start_zoc_check() -> void:
 
 
 ## ZOC 的**第二拍**：攻击方摆攻击姿态、目标挨打，**单向**结算伤害。
+## 倍率（号令）在这里作用于 ZOC 总和、只认发起方自己的待发倍率，结算后清除。
 func _strike_zoc() -> void:
 	_zoc_stage = ZocStage.DONE
 	if _zoc_target == null or not is_instance_valid(_zoc_target) or _zoc_damage <= 0:
 		return
+	var target_at := _visual_center_of(_zoc_target)
 	for p in _zoc_coverers:
 		if is_instance_valid(p):
 			p.play_attack(_zoc_target) # 参与围攻的每一枚都转向目标
 			if p.atk > 0:
-				_play_slash(p, _zoc_target) # 每个罩住目标的 coverer 各一道刀光（按各自方向）
+				# 每个罩住目标的 coverer 各一道刀光（按各自方向）
+				_emit_cue(&"slash", {from = _visual_center_of(p), to = target_at})
 	_zoc_target.play_be_hit()
-	var dealt := _apply_damage_to(_zoc_target, _zoc_damage) # 单向：只有目标掉血
+	var zoc_owner: int = int(_zoc_coverers[0].owner_id) if not _zoc_coverers.is_empty() else -1
+	var mult: int = 1
+	if _effect_resolver != null:
+		mult = _effect_resolver.consume_zoc_multiplier(zoc_owner)
+	var total: int = _zoc_damage * mult
+	var deal_source: StringName = &"game_flow"
+	if _actor != null and is_instance_valid(_actor):
+		deal_source = piece_id_of(_actor)
+	# 单向：只有目标掉血（倍率作用在 ZOC 总和上）
+	var dealt := _apply_damage_to(_zoc_target, total, &"zoc", deal_source, zoc_owner, mult)
 	if dealt > 0:
 		zoc_attacked.emit(_zoc_target, dealt)
-	_shake_for_damage(dealt)
+		_emit_cue(&"shake", {amount = dealt})
 
 
 ## 棋子来报"我撞到另一枚棋子了"。
@@ -1586,6 +2261,21 @@ func _on_piece_bumped(reported: RigidBody2D, reporter: RigidBody2D) -> void:
 
 
 func _process(delta: float) -> void:
+	# 目标选择期间：每帧校验是否仍然有效 + 更新虚线指示线
+	if _targeting_hand_index >= 0:
+		if _targeting_still_valid():
+			_update_targeting_line()
+		else:
+			_cancel_card_targeting()
+	# 非指向型卡摆放期间：每帧校验有效性 + 幽灵卡跟鼠标；首次按住后的松手 = 判定落点
+	if _placing_hand_index >= 0:
+		if _placing_still_valid():
+			_update_placing_ghost()
+			if _placing_armed_release and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				_placing_armed_release = false
+				_on_placing_released_at(_mouse_screen_pos())
+		else:
+			_cancel_card_placing()
 	# 抖屏 / 碰撞冻结起止会改变「此刻能不能出牌」（is_presenting 没信号）→ 每帧比一下布尔，
 	# 变了才刷新绿光。只是一次 bool 比较，不是每帧写 uniform。
 	var presenting := is_presenting()
@@ -1632,46 +2322,15 @@ func _end_freeze() -> void:
 			var dealt_ba := _exchange(b, a)
 			worst = maxi(worst, maxi(dealt_ab, dealt_ba))
 			if dealt_ab > 0:
-				_play_slash(a, b) # 刀光在伤害落地这一拍（解冻结算）放，和抖动同拍
-	_shake_for_damage(worst)
+				# 刀光在伤害落地这一拍（解冻结算）放，和抖动同拍
+				_emit_cue(&"slash", {from = _visual_center_of(a), to = _visual_center_of(b)})
+	if worst > 0:
+		_emit_cue(&"shake", {amount = worst})
 
 
-## 伤害落地那一刻的抖动。**这是抖动的唯一入口** —— 想改"多少伤害抖多狠"，
-## 去 `ShakeCamera` 上调 `severe_at` / `destructive_at`，别在这里判断档位。
-## 相机缺席（headless 探针、或忘了摆相机）时静默跳过：表现不该拦住规则。
-##
-## ⚠️ **临时直连**：`50-presentation` 的设计里，这类表现应由时间线的 `hit` 标记驱动
-##（见 design/50-presentation/timeline-and-markers.md）。时间线落地后，
-## 这个调用点要挪到标记上；在那之前"奖励直连、惩罚空等"（决策 4 的取向）。
-func _shake_for_damage(amount: int) -> void:
-	if amount <= 0:
-		return
-	if _camera != null and is_instance_valid(_camera):
-		_camera.shake_for_damage(amount)
-
-
-## 刀光（**造成伤害**的表演，2026-12-18）：从攻击者视觉中心指向受击者视觉中心，落在受击者处。
-## **单向**（沿用 attack / be_hit 的单向约定）：碰撞里只有行动角色朝被撞者放；
-## ZOC 里每个罩住目标的 coverer 各放一道（按各自方向）。与抖动同样是**临时直连**，
-## 时间线落地后挪到 `hit` 标记上（见 design/50-presentation/timeline-and-markers.md）。
-func _play_slash(attacker: Node2D, target: Node2D) -> void:
-	if _vfx == null or not is_instance_valid(_vfx):
-		return
-	if attacker == null or not is_instance_valid(attacker):
-		return
-	if target == null or not is_instance_valid(target):
-		return
-	_vfx.play_slash(_visual_center_of(attacker), _visual_center_of(target))
-
-
-## 爆炸（**受到伤害**的表演）：**只在 0 血 / 伤害进待结算池时**播（2026-12-18 用户决定）。
-## 触发点收在 `_apply_damage_to`（伤害去向的唯一出口），碰撞 / ZOC / 将来技能自动一致。
-func _play_explosion(target: Node2D) -> void:
-	if _vfx == null or not is_instance_valid(_vfx):
-		return
-	if target == null or not is_instance_valid(target):
-		return
-	_vfx.play_explosion(_visual_center_of(target))
+## 表现（刀光 / 爆炸 / 抖动）已收编到 `Presenter`（scripts/effects/presenter.gd）：
+## 这里只发 `cue` 事件（带落点 / 方向快照）。爆炸由 Presenter 听 `hp_zero_reached` /
+## `pending_routed` 播；缺资产 / 缺键时 Presenter 静默跳过，表现不拦规则。
 
 
 ## 棋子的视觉中心（角色贴图中心，世界坐标）。棋子没这个方法（探针替身）就退回球心。

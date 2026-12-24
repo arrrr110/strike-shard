@@ -13,5 +13,5 @@ effect_id = &"damage"
 effect_params = {
 "amount": 10
 }
-target_rule = &"enemy_piece"
+target_rule = &"any_piece"
 presentation_key = &""

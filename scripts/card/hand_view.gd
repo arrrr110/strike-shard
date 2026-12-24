@@ -11,6 +11,9 @@ extends Control
 ## 固定 1280×720 设计坐标。
 
 signal card_clicked(index: int)
+## 手牌被按下（button_down，早于松手）。GameFlow 用它在「按下瞬间」接管指向型卡（进入目标选择）——
+## 长按 / 单击都可：按下即进，松手时 Button 的 pressed 被 cancel_press() 吞掉。
+signal card_pressed(index: int)
 signal card_hovered(index: int, on: bool)
 ## 抓牌拖到某处松手：index = 手牌下标；widget = 被拖的 CardWidget；drop_pos = 松手时的屏幕坐标
 signal card_drag_dropped(index: int, widget: CardWidget, drop_pos: Vector2)
@@ -57,6 +60,13 @@ var _press_widget: CardWidget = null
 var _press_pos := Vector2.ZERO
 var _drag_widget: CardWidget = null
 var _drag_offset := Vector2.ZERO
+## GameFlow 在 card_pressed 回调里调 cancel_press() 接管本次按下 → 不再进入拖拽判定
+var _press_cancelled := false
+## 接管后的松手：吞掉那一次 Button.pressed（避免又触发 card_clicked）
+var _swallow_next_click := false
+## 选中（选目标 / 摆放）期间：全部手牌悬停预览静默（GameFlow 进入 / 退出选中时写；
+## 2026-12-24 用户定「当玩家选中了卡牌时，所有预览卡牌效果都不起效」）。记住状态：重建手牌时新控件也应用。
+var _hover_preview_suppressed := false
 
 
 func _ready() -> void:
@@ -205,6 +215,7 @@ func adopt_cards(cards: Array, widgets: Array) -> void:
 	_shown_interactive = true
 	_shown_backs_count = -1
 	_shown_hidden_tail = 0
+	_apply_hover_suppression_to_new()
 
 
 ## 手牌第 index 张的「可打出」辉光（绿）。GameFlow 用 can_play_card(i) 统一裁决后逐张写入；
@@ -215,6 +226,58 @@ func set_card_playable(index: int, on: bool) -> void:
 	var w := _nodes[index] as CardWidget
 	if w != null and is_instance_valid(w):
 		w.set_playable(on)
+
+
+## 手牌第 index 张「正在选目标」的黄光（C3 第二批）：由 GameFlow 在进入 / 退出目标选择时写入。
+func set_card_targeting(index: int, on: bool) -> void:
+	if index < 0 or index >= _nodes.size():
+		return
+	var w := _nodes[index] as CardWidget
+	if w != null and is_instance_valid(w):
+		w.set_targeting(on)
+
+
+## 取第 index 张手牌的控件（没有 = null）。给 GameFlow 的摆放态/悬停预览收尾用。
+func card_widget_at(index: int) -> CardWidget:
+	if index < 0 or index >= _nodes.size():
+		return null
+	var w := _nodes[index] as CardWidget
+	return w if w != null and is_instance_valid(w) else null
+
+
+## 摆放态把原槽位的手牌压暗（幽灵卡拿在手上；原槽位留底）。on=false 恢复。
+func set_card_dimmed(index: int, on: bool) -> void:
+	if index < 0 or index >= _nodes.size():
+		return
+	var w := _nodes[index] as CardWidget
+	if w != null and is_instance_valid(w):
+		w.modulate.a = 0.25 if on else 1.0
+
+
+## 选中（选目标 / 摆放）期间：全部手牌的悬停预览静默（并立刻收掉现有预览）。
+## on=false 恢复 —— 鼠标重新移入即可预览。
+func set_hover_preview_suppressed(on: bool) -> void:
+	if on == _hover_preview_suppressed:
+		return
+	_hover_preview_suppressed = on
+	for n in _nodes:
+		var w := n as CardWidget
+		if w != null and is_instance_valid(w):
+			w.set_hover_preview_suppressed(on)
+
+
+func is_hover_preview_suppressed() -> bool:
+	return _hover_preview_suppressed
+
+
+## 手牌重建后把「选中期间预览静默」补给新控件（_reconcile / adopt_cards 末尾调）。
+func _apply_hover_suppression_to_new() -> void:
+	if not _hover_preview_suppressed:
+		return
+	for n in _nodes:
+		var w := n as CardWidget
+		if w != null and is_instance_valid(w):
+			w.set_hover_preview_suppressed(true)
 
 
 # ---------- 槽位查询（带动画/选牌期拿目标位置用；全局坐标）----------
@@ -352,6 +415,7 @@ func _reconcile(cards: Array, interactive: bool) -> void:
 	_shown_cards = cards.duplicate()
 	_shown_interactive = interactive
 	_shown_backs_count = -1
+	_apply_hover_suppression_to_new()
 
 
 ## 隐藏/显示末尾 k 个控件（不改布局、不重建）。
@@ -420,6 +484,9 @@ func _build_backs(count: int) -> void:
 
 
 func _on_widget_pressed(w: CardWidget) -> void:
+	if _swallow_next_click:
+		_swallow_next_click = false
+		return # 本次按下已被 GameFlow 接管（进入目标选择）→ 不算点击
 	if _drag_widget == w:
 		return # 拖拽松手同帧可能触发原生 pressed：忽略，交给拖拽落点处理
 	var idx := _nodes.find(w)
@@ -430,11 +497,29 @@ func _on_widget_pressed(w: CardWidget) -> void:
 func _on_widget_button_down(w: CardWidget) -> void:
 	if w == null or not w.drag_by_mouse_enabled:
 		return
+	_press_cancelled = false
+	_swallow_next_click = false
+	var idx := _nodes.find(w)
+	if idx >= 0:
+		card_pressed.emit(idx) # GameFlow 可在按下瞬间接管（指向型卡 → 目标选择）
+	if _press_cancelled:
+		_press_cancelled = false
+		return
 	_press_widget = w
 	_press_pos = get_global_mouse_position()
 	_drag_widget = null
 	_drag_offset = Vector2.ZERO
 	set_process(true)
+
+
+## GameFlow 接管本次按下（指向型卡：按下即进入目标选择）：
+## 清掉按压 / 拖拽判定，并吞掉松手时那一次 Button.pressed（不触发 card_clicked）。
+func cancel_press() -> void:
+	_press_cancelled = true
+	_press_widget = null
+	_drag_widget = null
+	set_process(false)
+	_swallow_next_click = true
 
 
 func _on_widget_hover(w: CardWidget, on: bool) -> void:

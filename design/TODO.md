@@ -166,6 +166,29 @@
    - **逼它出来的功能：角色美术定稿后把角色辉光接到标准型 / C3 指向型卡目标选择
      （红 = `GlowPalette.TARGET`）** —— 届时色号收成 `GlowPalette` 单源，蓝光直接复用 `can_*` 门槛。
 
+9. **C3 第一批（效果 / 事件地基）对账（2026-12-24）**
+   - **新增中间产物**：`scripts/effects/` 9 个类（GameEvent / EventRegistry / BattleLog / PropertyRegistry /
+     StatModifier / EffectResolver / EffectRegistry / CardEffectHandlers / Presenter）+
+     `GameFlow._battle_log / _presenter / _effect_resolver / _effect_registry / _last_intent_result` +
+     `tools/probe/effects_probe.gd`。**都是 C3 卡牌效果 / 未来 35-skill 逼出来的**
+     （[30-card/PLAN](30-card/PLAN.md) C3 要求事件、效果契约、唯一写入者、演出表；35-skill 第一切片复用同一批事件与单出口）。
+   - **新债 / 注意点**：
+     - 事件与既有 `GameFlow` 信号**并存**（信号当 UI 的派生视图）；等 `SkillRuntime` 订阅事件时再决定要不要让 UI 改听事件。
+     - `_last_intent_result` 是同步调用约定（紧跟 `emit_event(intent)` 读完即弃，无队列）；事件队列落地时替换。
+     - **TODO 5 的碰撞事实层 / 双向伤害意图仍未拆**：`damage_intent` 已把伤害收口，但 `collision_fact` 仍未发；
+       留给 35-skill 碰撞内技能来逼（`_on_piece_bumped` / `_end_freeze` 没动语义）。
+     - TODO 3 的 game_flow 拆分**未动**：新逻辑都在 `scripts/effects/`，`game_flow` 只换接缝调用（`_apply_damage_to` /
+       `_exchange` / `_strike_zoc` / `_end_freeze` / `_enter` / `play_card`）。
+     - ~~**指向型目标选择 UI 未做**~~ → **2026-12-24 已落地（C3 第二批）**：`TurnController.CARD_TARGET` + 虚线滑动指示线
+       `scripts/card/targeting_line.gd` + `targeting_probe.gd`（见 [30-card/DESIGN](30-card/DESIGN.md) §6）。
+     - **C3 第三批（2026-12-24）「置入棋盘」摆放**：新增 `TurnController.CARD_PLACE` 子态 + `GameFlow` 的
+       `_placing_*` 字段 / 幽灵卡（`UI/PlacingLayer` 运行时建）/ `_confirm_card_placing` / `_cancel_card_placing`。
+       **对账**：执行仍只走 `play_card`（门槛仍是 `can_play_card`）；「落点在不在棋盘内」与抓牌丢棋盘共用
+       `board_screen_rect()`。**待观察中间产物**：摆放态（幽灵卡跟鼠标）与抓牌拖拽（HandView 原控件跟鼠标）
+       两套「卡在鼠标下」并存 —— 等 C4 手感定稿时再看要不要收成一套（不排专档）。
+     - **TODO 8 的色号收口仍未做**：目标选择用了 `PieceVisual.Glow.TARGET / SELECTED`，颜色仍来自 `player.gd` 的
+       `glow_color_*` 导出（未收成 `GlowPalette` 单源）；等角色美术定稿时一起收。
+
 ## 「游戏性调试」
 
 操作逻辑、美术资产、数值、动画和特效、音乐音效、UI优化

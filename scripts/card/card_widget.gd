@@ -42,6 +42,11 @@ var _mat_back: ShaderMaterial = null
 var _glow: ShapeGlow = null
 ## 此刻是否可打出（由 GameFlow 用 can_play_card(i) 统一裁决后 set_playable 写入）
 var _playable := false
+## 正在为这张卡选目标（C3 第二批 2026-12-24）：黄光（正在操作），压过可打出的绿光
+var _targeting := false
+## 选中（选目标 / 摆放）期间由 GameFlow 经 HandView 统一置 true：全部手牌悬停预览静默
+## （2026-12-24 用户定：「当玩家选中了卡牌时，所有预览卡牌效果都不起效」）。
+var hover_preview_suppressed := false
 ## 只在「自己确实做过悬停放大」时才允许鼠标离开时复原 scale=1 ——
 ## 选牌期/抽牌预览里的卡是外部设成预览 scale 的，hover_preview_enabled=false，
 ## 鼠标划过再离开不能把它们的 scale 抹成 1（真机 bug：hover cover 离开后预览卡缩小）。
@@ -161,7 +166,11 @@ func _make_flip_mat() -> ShaderMaterial:
 # ---------- 悬停预览（C：只放大，不做扭转）----------
 
 func _on_self_mouse_entered() -> void:
-	if not hover_preview_enabled or _visual == null or _drag_visual:
+	# 选中（选目标 / 摆放）期间所有手牌的悬停预览静默：`hover_preview_suppressed` 由 GameFlow 经 HandView
+	# 在进入选中时统一置 true（2026-12-24 用户：「当玩家选中了卡牌时，所有预览卡牌效果都不起效」）。
+	# `_targeting` 也兜一道：正在选目标的牌自己绝不预览。
+	if not hover_preview_enabled or hover_preview_suppressed or _targeting \
+			or _visual == null or _drag_visual:
 		return
 	_hover_scale_active = true
 	z_index = 50 # 高于其他手牌；预览层 / 选牌层是 90/100，仍在其下
@@ -212,11 +221,44 @@ func set_playable(on: bool) -> void:
 	_refresh_glow()
 
 
-## 当前最终辉光状态：拖拽中 = 黄（正在操作）；可打出 = 绿；其余不亮。
+## 正在为这张卡选目标（GameFlow 在进入 / 退出目标选择时写入）→ 黄光；进入时立刻收掉悬停预览。
+func set_targeting(on: bool) -> void:
+	if on == _targeting:
+		return
+	_targeting = on
+	if on:
+		_drop_hover_preview()
+	_refresh_glow()
+
+
+## 立刻取消悬停放大（进入选目标时"预览卡牌消失"：缩放回 1、层级回 0）。
+func _drop_hover_preview() -> void:
+	_hover_scale_active = false
+	if _visual != null:
+		_visual.scale = Vector2.ONE
+		_visual.rotation = 0.0
+	z_index = 0
+
+
+## 外部（GameFlow 摆放/选目标）调用：立即结束悬停预览。
+func end_hover_preview() -> void:
+	_drop_hover_preview()
+
+
+## 选中（选目标 / 摆放）期间由 HandView 统一写入：true = 悬停不进入预览状态，并立刻收掉现有预览。
+func set_hover_preview_suppressed(on: bool) -> void:
+	if on == hover_preview_suppressed:
+		return
+	hover_preview_suppressed = on
+	if on:
+		_drop_hover_preview()
+
+
+## 当前最终辉光状态：拖拽中 / 选目标中 = 黄（正在操作）；可打出 = 绿；其余不亮。
 func _refresh_glow() -> void:
 	if _glow == null:
 		return
-	if _drag_visual:
+	if _drag_visual or _targeting:
 		_glow.light(GlowPalette.SELECTED)
 	elif _playable:
 		_glow.light(GlowPalette.ACTIONABLE)

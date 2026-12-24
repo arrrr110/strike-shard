@@ -1,6 +1,6 @@
 # 卡牌系统 开发计划
 
-> 模块：`30-card` ｜ 状态：**C4 动效第一版已实装（2026-12-23）；C3 卡牌效果/目标选择仍是后续** ｜ 创建/最近修订：2026-12-23
+> 模块：`30-card` ｜ 状态：**C3 已实装（2026-12-24）：效果/事件地基 + 7 张卡效果 + 指向型目标选择（虚线滑动指示线）+ 非指向型「置入棋盘」摆放** ｜ 创建/最近修订：2026-12-24
 > 需求见 [PRD.md](PRD.md) ｜ 工程约定见 [游戏工程架构设计](../游戏工程架构设计.md)（设计储备）
 > 技能语义见 [35-skill](../35-skill/PRD.md)（本期不接）
 >
@@ -281,16 +281,28 @@ UI (CanvasLayer)
 
 ### 任务
 
-- [ ] `GameEvent` + `EventRegistry` + `emit_event` 单出口；`BattleLog`；未注册事件在探针里直接失败。
-- [ ] `EffectResolver`：伤害出口收编；`StatModifier` / `turn_started` / `turn_ended`；`PropertyRegistry` 最小集。
-- [ ] `Presenter` 演出表：收编刀光 / 爆炸 / 抖动直连；卡牌 `presentation_key` → 演出。
-- [ ] 效果注册表 + 三类卡效果（按上表草案）。
-- [ ] 指向型目标选择交互（`TurnController` 子态 + 辉光 + 取消）。
-- [ ] `CardSystem` / `GameFlow.play_card` 接上效果；ZOC 倍率读取与消耗。
-- [ ] `card_probe.gd` 扩写：三类效果、目标合法性/取消不扣费、0 血进池、倍率只生效一次、事件注册断言、
-      旧探针（`combat_rules_probe` / `vfx_probe` / `presentation_probe`）全过。
-- [ ] 文档同步：`PRD.md` 决策表、`30-card/DESIGN.md`（新建，记录实现落点）、`design/README.md`、
-      `TODO.md` 对账、`游戏工程架构设计.md` 状态。
+- [x] `GameEvent` + `EventRegistry` + `emit_event` 单出口；`BattleLog`；未注册事件在探针里直接失败。（2026-12-24）
+- [x] `EffectResolver`：伤害出口收编；`StatModifier` / `turn_started` / `turn_ended`；`PropertyRegistry` 最小集。（2026-12-24）
+- [x] `Presenter` 演出表：收编刀光 / 爆炸 / 抖动直连（cue 事件）；卡牌 `presentation_key` → 演出表查键（当前全为空键）。
+- [x] 效果注册表 + 三类卡效果（按上表草案）。（2026-12-24；落点见 [DESIGN.md](DESIGN.md)）
+- [x] **指向型目标选择交互**（`TurnController` 子态 + 辉光 + 取消不扣费）——**C3 第二批（2026-12-24）**：
+      点手牌指向型卡进入 `CARD_TARGET`（~~合法目标红 / 当前目标黄~~ **2026-12-24（三）修订：按下即进入、仅悬停目标黄光** / 手牌黄光）；左键确认 / 右键·Esc·再点同一张 / 状态失效
+      取消不扣费；拖牌落到合法目标 = 出牌；**虚线滑动指示线** `scripts/card/targeting_line.gd`（~~从卡牌上沿~~ **修订：从卡牌中心**指向鼠标，
+      悬停合法目标时吸附）；`targeting_probe.gd` 进默认回归。详见 [DESIGN.md](DESIGN.md) §6
+- [x] `CardSystem` / `GameFlow.play_card` 接上效果；ZOC 倍率读取与消耗。（2026-12-24）
+- [x] 效果探针：新增 `tools/probe/effects_probe.gd`（三类效果、目标合法性、0 血进池、倍率只生效一次、
+      事件注册断言、旧探针零改动全过）；`card_probe.gd` 已适配 `play_card(index, target)` 与强制手牌。
+      **「取消不扣费」UI 断言**：`tools/probe/targeting_probe.gd`（2026-12-24 已落地，进默认回归）。
+- [x] 文档同步：`PRD.md` 决策表、[DESIGN.md](DESIGN.md)（新建）、`design/README.md`、`TODO.md` 对账、
+      `游戏工程架构设计.md` 状态、`glossary.md`、`35-skill/DESIGN.md` 落点注记。（2026-12-24）
+- [x] **目标选择修订 + 非指向型「置入棋盘」摆放** —— **C3 第三批（2026-12-24）**：按下即进入目标选择 /
+      预览卡牌消失 / 仅当前悬停目标黄光 / 指示线从卡牌中心出发；`strike`·`spark`·`mend` → `any_piece`；
+      非指向型卡不设虚线：按下拿起幽灵卡（`TurnController.CARD_PLACE` + `UI/PlacingLayer` + 原槽位压暗）→
+      棋盘内松手 / 再次点击 = 执行（`play_card`），棋盘外松手 / 点击 / 右键·Esc / 再按同一张 = 弹回原位；
+      `targeting_probe.gd` 增 `_run_placing`。详见 [DESIGN.md](DESIGN.md) §6 / §6.1
+
+- [x] **选中期间悬停预览静默（2026-12-24 第四批）**：进入选目标 / 摆放 → `HandView.set_hover_preview_suppressed(true)`
+      → 全部手牌（含已选中的）悬停不放大预览，退出选中恢复；`targeting_probe.gd` 断言更新；蓝光规则照旧。
 
 ---
 
@@ -328,7 +340,10 @@ UI (CanvasLayer)
 2. ~~费用~~ **已定：初值 0、每方自己回合开始 +1 并刷新**（2026-12-22）；上限待定（暂按 10 个水晶槽封顶）。
 3. 手牌：起手张数、每回合抽牌数、上限、牌库张数、抽空是否洗回（建议 3 / 1 / 8 / 16 / 不洗回）。
 4. 敌方 bot 是否出牌：建议本期先不出（敌方状态对称保留、手牌只露牌背），留后续。
-5. 治疗规则：满血 / 0 血能否成为治疗目标（建议仅 `0 < hp < max_hp`）。
+5. ~~治疗规则~~ **已定（2026-12-24 用户）**：`mend` 合法目标 = **任何己方棋子（含 0 血，可把 0 血奶回）**；
+   满血目标合法但实际回复 0（牌照常消耗）；回复量夹 `max_hp`。`inspire` 目标同样含 0 血己方棋子。
+   - **号令倍率归属（2026-12-24 用户定）**：`command` 只翻倍**打出方自己一方**的下一次 ZOC 结算；
+     敌方 ZOC 不消耗、不翻倍；多次打出相乘（×2→×4）；跨回合保留直到结算；无 ZOC 结算不消耗。
 6. 卡牌美术来源与占位方式（先纯色卡面占位？）。
 7. **主动技**规则：每回合可用次数 / 单体·群体效果 / 与角色或归属方的绑定方式（费用交互已先行实装 2026-12-22，真实效果待设计）。
 8. 头像血量占位 **30**（用户初定）——数值体系统一时全局落地（代码/文档里的 99 仍是旧占位）。
@@ -347,3 +362,7 @@ UI (CanvasLayer)
 | 日期 | 变更 | 原因 |
 | --- | --- | --- |
 | 2026-12-21 | 初版：C1 布局 / C2 卡牌+费用+临时卡 / C3 机制+架构 / C4 动效四切片；待拍板清单 | 用户规划；开始实现卡牌系统 |
+| 2026-12-24 | **C3 第一批落地**：`scripts/effects/`（GameEvent / EventRegistry / BattleLog / PropertyRegistry / StatModifier / EffectResolver / EffectRegistry / CardEffectHandlers / Presenter）；`emit_event` 单出口；碰撞/ZOC/卡牌伤害全走 `damage_intent`；回合边界事件 + `StatModifier` 到期还原；7 张临时卡效果 + ZOC 倍率（仅己方下一次）；新增 `effects_probe.gd`；`card_probe.gd` 适配目标参数。**指向型目标选择 UI 未做**（下一步）。决策：`mend` 可治 0 血、`command` 仅己方 | 用户 2026-12-24：先落技能/效果机制（架构设计要慎重） |
+| 2026-12-24（二） | **C3 第二批落地（C3 完成）**：指向型目标选择 —— `TurnController` 加 `AimState.CARD_TARGET` 子态；点手牌指向型卡进入（合法目标红 / 当前目标黄 / 手牌黄光）；左键确认，右键 / Esc / 再点同一张 / 点别的牌 / `request_end_turn` / 状态失效 → 取消不扣费；拖牌落到合法目标 = 出牌、落空 = 归还；新增 **`TargetingLine` 虚线滑动指示线**（`UI/Targeting`）；新增 `targeting_probe.gd` | 用户实测群体伤害 / ZOC×2 没问题，要求继续；「指向型技能的效果可以采用虚线带滑动效果」 |
+| 2026-12-24（三） | **目标选择修订 + 非指向型「置入棋盘」摆放**：按下即进入 / 预览消失 / 仅悬停黄光 / 指示线从卡牌中心；`any_piece`（strike·spark·mend 可指敌我）；非指向型卡按下拿起幽灵卡（`CARD_PLACE` 子态、`UI/PlacingLayer`、原槽位压暗）→ 棋盘内松手或再次点击 = 执行，别处松手 / 点击 / 右键·Esc = 弹回；`targeting_probe.gd` 增 `_run_placing` | 用户实测反馈：指向箭头缺失、伤害 / 治疗可指敌我；「全局卡牌不设虚线指示，而是将卡牌置入棋盘内松手（再次点击或松开鼠标）才视作执行，其他地方松手卡牌弹回卡牌区原位」 |
+| 2026-12-24（四） | **选中期间悬停预览静默**：`HandView.set_hover_preview_suppressed` / `CardWidget.hover_preview_suppressed`；进入选目标 / 摆放时全部手牌不进预览卡牌状态（并收掉现有预览），退出选中（取消 / 确认 / 状态失效）恢复；重建手牌时自动补；水晶蓝光照旧；`targeting_probe.gd` 断言更新 | 用户：「当玩家选中了卡牌时，所有预览卡牌效果都不起效」；「指向和非指向卡牌在选中状态下，依然会让其他卡牌进入预览卡牌状态」 |

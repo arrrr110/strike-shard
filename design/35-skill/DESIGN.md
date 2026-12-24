@@ -340,14 +340,18 @@ func execute(_ctx: SkillContext) -> Array[GameEvent]: ...
 | `scripts/skills/skill.gd` | `Skill` 契约基类；`State` 枚举；hooks / bind / unbind |
 | `scripts/skills/skill_runtime.gd` | 注册表、挂载/卸载、hook 派发、排序 |
 | `scripts/skills/skill_context.gd` | 宿主/owner/查询/事件出口 |
-| `scripts/skills/game_event.gd` | 最小事件载体（type / source / targets / payload / cause） |
+| ~~`scripts/skills/game_event.gd`~~ `scripts/effects/game_event.gd` | 最小事件载体（type / source / targets / payload / cause）—— **2026-12-24 C3 第一批已落地** |
 | `scripts/skills/impl/buff_skill.gd` | #1 立即增益 |
 | `scripts/skills/impl/damage_cap_skill.gd` | #3 受击只掉 1 |
 | `scripts/skills/impl/energy_shield_skill.gd` | #5 能量护盾 |
-| `scripts/battle_log.gd` | 事件日志：headless 断言 + 玩家战报的雏形 |
+| ~~`scripts/battle_log.gd`~~ `scripts/effects/battle_log.gd` | 事件日志：headless 断言 + 玩家战报的雏形 —— **2026-12-24 已落地** |
 
-> 先不建 `scripts/core/` 三桶。`GameEvent` 暂放 `scripts/skills/`，等事件队列/表现时间线
-> 真落地时再移动到核心；第一切片不为它铺空架构。
+> 先不建 `scripts/core/` 三桶。
+> **2026-12-24 更新**：C3 第一批已经落下事件地基——`GameEvent` / `EventRegistry`（closed set + validate）/
+> `BattleLog` / `EffectResolver` / `StatModifier` / `Presenter` 都在 `scripts/effects/`（见
+> [30-card/DESIGN.md](../30-card/DESIGN.md)）。35-skill 第一切片**直接复用**这些（`GameEvent` 不另放
+> `scripts/skills/` 一份）；`SkillContext.emit` 必须走同一个 `GameFlow.emit_event()` 单出口。
+> 已注册的 intent 事件（`damage_intent` 带 `source_kind` / `source_owner`）就是将来 `Skill` 的订阅点。
 
 ### 11.2 契约
 
