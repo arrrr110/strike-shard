@@ -1,0 +1,334 @@
+scripts/effects/game_event.gd
+  c1eb0c59450c1629 1-34
+scripts/effects/effect_registry.gd
+  c1eb0c59450c1629 1-34
+tools/probe/effects_probe.gd
+  c1eb0c59450c1629 1-754
+data/cards/strike.tres
+  c1eb0c59450c1629 16
+design/README.md
+  c36b255719557425 14
+design/TODO.md
+  c36b255719557425 184-188
+  c1eb0c59450c1629 169-183,189-191
+scripts/effects/property_registry.gd
+  c1eb0c59450c1629 1-32
+design/30-card/PLAN.md
+  c1eb0c59450c1629 284-288,291-297,343-346,365-366
+  c36b255719557425 3,289-290,298-302,304-305,367-368
+scripts/card/card_widget.gd
+  c1eb0c59450c1629 45-46,224-245,255-257,261
+  c36b255719557425 47-49,169-173,246-254
+design/00-overview/glossary.md
+  c1eb0c59450c1629 64,66-68
+data/cards/mend.tres
+  c1eb0c59450c1629 16
+scripts/effects/stat_modifier.gd
+  c1eb0c59450c1629 1-36
+scripts/effects/event_registry.gd
+  c1eb0c59450c1629 1-189
+scripts/card/hand_view.gd
+  c36b255719557425 67-69,218,257-282,418
+  c1eb0c59450c1629 14-16,63-66,231-256,487-489,500-507,515-522
+design/35-skill/DESIGN.md
+  c1eb0c59450c1629 343,347,349-354
+scripts/turn_controller.gd
+  c1eb0c59450c1629 51-57,59,66-70,97-98,107-111,113-127,149,151-156,184-191,210-219,254,256-261,376,380-475
+tools/verify.sh
+  c1eb0c59450c1629 24-25,31
+design/30-card/DESIGN.md
+  c36b255719557425 10-11,13-15,106-109,138,140-147,150,152,154,159-160,164-165,167-199
+  c1eb0c59450c1629 1-9,12,16-105,110-137,139,148-149,151,153,155-158,161-163,166,200-207
+design/30-card/PRD.md
+  c1eb0c59450c1629 153-171,175,177,225-226
+  c36b255719557425 172-174,176,178-187,227-228
+design/游戏工程架构设计.md
+  c1eb0c59450c1629 3,6-10
+scripts/effects/card_effect_handlers.gd
+  c1eb0c59450c1629 1-106
+tools/probe/targeting_probe.gd
+  c36b255719557425 3-4,8-10,22,141,171-181,267-271,293-294,297-305,397-531
+  c1eb0c59450c1629 1-2,5-7,11-21,23-140,142-170,182-266,272-292,295-296,306-396,532-587
+data/cards/spark.tres
+  c1eb0c59450c1629 16
+scripts/effects/presenter.gd
+  c1eb0c59450c1629 1-64
+scripts/game_flow.gd
+  c1eb0c59450c1629 45-46,225-245,320,328-336,343-360,378-385,474-475,477,487,489,501,507-508,516-523,535-606,639-641,655-657,1011-1014,1023-1030,1090-1093,1103-1105,1118-1165,1169-1173,1177-1182,1185-1187,1190-1191,1193-1198,1202-1229,1235-1239,1242-1249,1251-1253,1255,1257,1259,1267-1276,1283,1285-1309,1311-1318,1322-1329,1331-1338,1341-1363,1554-1588,1612-1613,1619-1627,1630-1631,1712-1713,1841-1848,1850,1852,1857,1862-1886,2023-2024,2028,2031-2032,2034,2039-2043,2045-2051,2056-2057,2064,2193,2198,2203-2204,2206-2215,2218,2264-2269,2325-2328,2331-2333
+  c36b255719557425 1232-1233,1240-1241,1250,1254,1256,1258,1260-1266,1277-1282,1284,1310,1330,1364-1553,1662-1663,1714-1715,2270-2278
+scripts/card/targeting_line.gd
+  c1eb0c59450c1629 1-78
+scripts/effects/effect_resolver.gd
+  c1eb0c59450c1629 1-244
+scripts/effects/battle_log.gd
+  c1eb0c59450c1629 1-44
+tools/probe/card_probe.gd
+  c1eb0c59450c1629 92-115,137,139,323-329,335-336,370-374,468-471,479-482,485
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "b7a771491192e9ded05d7251f6d5259de8c49206",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 240,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/ui/card_back_cover.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_minion_4.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    },
+    "c1eb0c59450c1629": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "096cccdc-edca-4ec9-a6fa-32702e1f2e29",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 3235,
+      "total_deletions": 255,
+      "accepted_lines": 3077,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "scripts/effects/effect_registry.gd": {
+          "additions": 34,
+          "accepted_lines": 34
+        },
+        "tools/verify.sh": {
+          "additions": 6,
+          "deletions": 6,
+          "accepted_lines": 3
+        },
+        "tools/probe/effects_probe.gd": {
+          "additions": 771,
+          "deletions": 17,
+          "accepted_lines": 754
+        },
+        "scripts/effects/stat_modifier.gd": {
+          "additions": 36,
+          "accepted_lines": 36
+        },
+        "scripts/effects/battle_log.gd": {
+          "additions": 44,
+          "accepted_lines": 44
+        },
+        "scripts/effects/event_registry.gd": {
+          "additions": 189,
+          "accepted_lines": 189
+        },
+        "design/README.md": {
+          "additions": 2,
+          "deletions": 2
+        },
+        "data/cards/mend.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "tools/probe/targeting_probe.gd": {
+          "additions": 498,
+          "deletions": 71,
+          "accepted_lines": 418
+        },
+        "tools/probe/card_probe.gd": {
+          "additions": 49,
+          "deletions": 21,
+          "accepted_lines": 49
+        },
+        "scripts/card/targeting_line.gd": {
+          "additions": 78,
+          "accepted_lines": 78
+        },
+        "data/cards/spark.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/effects/presenter.gd": {
+          "additions": 64,
+          "accepted_lines": 64
+        },
+        "design/游戏工程架构设计.md": {
+          "additions": 6,
+          "deletions": 2,
+          "accepted_lines": 6
+        },
+        "design/30-card/PRD.md": {
+          "additions": 28,
+          "deletions": 1,
+          "accepted_lines": 23
+        },
+        "scripts/effects/effect_resolver.gd": {
+          "additions": 244,
+          "accepted_lines": 244
+        },
+        "design/30-card/PLAN.md": {
+          "additions": 25,
+          "deletions": 16,
+          "accepted_lines": 18
+        },
+        "scripts/game_flow.gd": {
+          "additions": 525,
+          "deletions": 88,
+          "accepted_lines": 514
+        },
+        "design/00-overview/glossary.md": {
+          "additions": 4,
+          "deletions": 3,
+          "accepted_lines": 4
+        },
+        "design/TODO.md": {
+          "additions": 19,
+          "deletions": 1,
+          "accepted_lines": 18
+        },
+        "scripts/card/card_widget.gd": {
+          "additions": 31,
+          "deletions": 4,
+          "accepted_lines": 28
+        },
+        "design/30-card/DESIGN.md": {
+          "additions": 172,
+          "deletions": 7,
+          "accepted_lines": 149
+        },
+        "scripts/effects/card_effect_handlers.gd": {
+          "additions": 106,
+          "accepted_lines": 106
+        },
+        "scripts/turn_controller.gd": {
+          "additions": 173,
+          "deletions": 9,
+          "accepted_lines": 167
+        },
+        "data/cards/strike.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "design/35-skill/DESIGN.md": {
+          "additions": 8,
+          "deletions": 4,
+          "accepted_lines": 8
+        },
+        "scripts/effects/game_event.gd": {
+          "additions": 34,
+          "accepted_lines": 34
+        },
+        "scripts/card/hand_view.gd": {
+          "additions": 54,
+          "accepted_lines": 54
+        },
+        "scripts/effects/property_registry.gd": {
+          "additions": 32,
+          "accepted_lines": 32
+        }
+      }
+    },
+    "c36b255719557425": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4db3ccc9-6207-44bf-8ff2-891b0d2c1d84",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 559,
+      "total_deletions": 62,
+      "accepted_lines": 538,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/30-card/PLAN.md": {
+          "additions": 13,
+          "deletions": 3,
+          "accepted_lines": 13
+        },
+        "tools/probe/targeting_probe.gd": {
+          "additions": 179,
+          "deletions": 19,
+          "accepted_lines": 169
+        },
+        "design/30-card/PRD.md": {
+          "additions": 18,
+          "deletions": 6,
+          "accepted_lines": 16
+        },
+        "design/TODO.md": {
+          "additions": 5,
+          "accepted_lines": 5
+        },
+        "design/30-card/DESIGN.md": {
+          "additions": 61,
+          "deletions": 19,
+          "accepted_lines": 58
+        },
+        "scripts/card/hand_view.gd": {
+          "additions": 31,
+          "accepted_lines": 31
+        },
+        "scripts/game_flow.gd": {
+          "additions": 230,
+          "deletions": 8,
+          "accepted_lines": 228
+        },
+        "design/README.md": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/card/card_widget.gd": {
+          "additions": 21,
+          "deletions": 6,
+          "accepted_lines": 17
+        }
+      }
+    }
+  }
+}
