@@ -272,7 +272,78 @@ can_play_card → _normalize_card_target（指向型必须合法）
 - **未做**：`Skill` / `SkillRuntime` / `SkillContext` / `Watcher`、`collision_fact` / `direction_changed` 事实层、
   事件队列 / 全序键 / 时间线 / 标记 / `PhysicsGate`、`hp` 的 `StatModifier`、`CueRegistry`、`skill_*` 事件类型。
 
-## 10. 一张牌的完整链路（以 `strike` 斩击为例）
+## 10. 从 `data/cards` 到结算的完整逻辑链
+
+### 10.1 起点：注册数据（`data/cards/*.tres`）→ 卡池 → 牌库
+
+| 文件 | 类 | 内容 |
+| --- | --- | --- |
+| `data/cards/*.tres`（9 张） | `CardDef` | `id` / `display_name` / `description` / `cost` / `kind` / `effect_id` / `effect_params` / `target_rule` / `presentation_key`（`art` 留空用占位底图） |
+| `data/card_pool.tres` | `CardPool` | `cards: Array[CardDef]` = 9 张全量；`get_by_id(id)` = id → `CardDef` 查找 |
+| `data/decks/debug_deck.tres` | `DeckDef` | `card_ids: Array[StringName]` = 16 个 id（3×strike、2×spark、2×inspire、2×mend、2×volley、3×insight、2×command）—— **只放 id**，可重复 |
+
+9 张卡的全部注册字段：
+
+| id | 名称 | 费 | `effect_id` | `effect_params` | `target_rule` | 备注 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `strike` | 斩击 | 1 | `damage` | `{amount: 10}` | `any_piece` | |
+| `spark` | 火花 | 0 | `damage` | `{amount: 3}` | `any_piece` | 0 费卡 |
+| `inspire` | 激励 | 1 | `buff_atk_turn` | `{amount: 5}` | `ally_piece` | |
+| `mend` | 治疗 | 1 | `heal` | `{amount: 15}` | `any_piece` | 可指敌我（2026-12-24 起） |
+| `volley` | 齐射 | 3 | `damage_all_enemies` | `{amount: 5}` | 未写 → `""` | 非指向 |
+| `insight` | 洞察 | 1 | `draw` | `{count: 2}` | 未写 → `""` | 非指向 |
+| `command` | 号令 | 2 | `zoc_multiplier` | `{multiplier: 2}` | 未写 → `""` | 非指向 |
+| `crystal` | 水晶牌 | 0 | `crystal` | `{}` | 未写 → `""` | `kind=special`；后手补偿位（handler = NoOp），**不进牌库** |
+| `fatigue` | 疲劳 | 0 | `fatigue` | `{}` | 未写 → `""` | `kind=special`；牌库空抽到（handler = NoOp）；`presentation_key=fatigue`，**不进牌库** |
+
+- `CardDef` 只放**不可变内容**；运行时状态（手牌 / 牌库 / 弃牌 / 疲劳）住 `CardSystem`，**绝不进 `.tres`**。
+- 卡池 / 牌库都不由 `game_flow` 直接引用：`CardSystem.setup()` 里 `load("res://data/card_pool.tres")` 与
+  `load("res://data/decks/debug_deck.tres")`（`DEFAULT_POOL_PATH` / `DEFAULT_DECK_PATH`，可传参）。
+- 卡牌效果与数据的绑定只有一根线：**`CardDef.effect_id`** → `EffectRegistry` 的 handler。
+  `effect_params` 只是 handler 读的纯数据（`amount` / `count` / `multiplier`）；`target_rule` 只决定「怎么拿到 targets」。
+
+### 10.2 载入 → 洗牌 → 手牌（`CardSystem`）
+
+1. `GameFlow._ready()`：`_card_system = CardSystem.new()` → `rng_seed = card_rng_seed` → `setup()` 载入卡池 + 牌库；
+   接 `state_changed → _on_card_state_changed`（UI 刷新）与 `fatigue_damage → _on_card_fatigue_damage`。
+2. `_begin_match_setup()`：`_roll_first_owner()`（`starter_rng_seed` 随机先手）→ `_card_system.reset_match(first_owner)`：
+   - 两方各自：`deck_def.card_ids` 逐 id `pool.get_by_id(id)` 展开成 16 个 `CardDef`（同一个 Resource 引用，可重复）
+     → Fisher-Yates 用自己的 seeded `_rng` 洗牌（不用全局 `Array.shuffle()`）→ `draw_cards(owner, 3 或 4)`（先手 3 / 后手 4）。
+   - `draw_cards`：`deck[owner].pop_back()` → 手牌未满（`HAND_LIMIT = 5`）→ `hand.append`（`outcome = &"hand"`）；
+     已满 → `discard.append`（`outcome = &"burn"`）；牌库空 → 抽 `fatigue` 特殊卡（不入手牌）+ `fatigue[owner] += 1` +
+     `fatigue_damage.emit(owner, n)` → `GameFlow._on_card_fatigue_damage` → `damage_owner(owner, n)`
+     （直接改 `owner_hp` + `owner_hp_changed` 信号，**不走事件**）+ `_check_match_over()`。
+   - 抽完 `state_changed.emit(owner)` → `_on_card_state_changed` → `_refresh_card_ui()` → `HandView.show_cards(hand[0])` →
+     每张 `CardWidget.setup(card)`（`cost` / `display_name` / `description` / `art`）；敌方 `show_backs = true`（只露牌背）。
+3. 选牌期（C4）：`MulliganLayer.open(first_owner, hand[0])` 打开预览位；确定时 `mulligan_replace(0, marked)` 把被换的牌放回牌库重洗、
+   补抽回原槽位；后手 `confirm_mulligan` 追加 1 张 `crystal`（`_special(&"crystal")` → `pool.get_by_id`）；
+   动画结束 `adopt_cards` 把预览卡控件直接接管成手牌。
+4. 回合开始：`_enter(PLAYER_TURN)` → `_start_turn_mana(0)`（emit `mana_changed`）→ `_draw_for_turn(0)` →
+   `_draw_cards_with_fx(0, 1)`：`CardSystem.draw_cards` → `_emit_draw_events` 逐条 emit `card_drawn{owner, card_id, outcome}`
+   （burn 再补 `card_discarded{reason:burn}`）→ 真机播抽牌预览动画（headless 瞬间完成）。
+
+### 10.3 手牌 → 出牌交互（`GameFlow` ↔ `TurnController` ↔ `HandView`）
+
+- **能不能打（绿光）**：`_refresh_glow_states()` 对每张手牌 `_hand_view.set_card_playable(i, can_play_card(i))`。
+  `can_play_card(i)` 门槛：`_card_system != null`、未 `match_over`、`phase == PLAYER_TURN` 且 `launch_available[0]`、
+  `not is_presenting()`、`not _popup_open()`、`not is_ui_locked()`、下标有效、`card != null`、`mana[0] >= card.cost`、
+  且 `card.target_rule != &""` 时 `_legal_target_ids(card, 0)` 非空。
+- **按下手牌**（`HandView.card_pressed`）→ `GameFlow._on_hand_card_pressed(index)`：
+  - **指向型**（`target_rule != &""`）→ `_begin_card_targeting(index, card)`：
+    `_legal_target_ids(card, 0)` → 棋子节点列表 → `TurnController.begin_card_target(targets)` → `aim_state = CARD_TARGET`；
+    手牌黄光；全手牌悬停预览静默；`UI/Targeting` 显示虚线指示线（从卡牌中心指向鼠标 / 悬停合法目标时吸附到目标视觉中心）。
+    鼠标悬停合法目标 → `_pick_card_target(mouse)` → 该棋子黄光（`Glow.SELECTED`）。左键点合法目标 →
+    `card_target_confirmed(piece)` → `_on_card_target_confirmed` → `_cancel_card_targeting()` → `play_card(idx, piece)`。
+    取消（不扣费）：右键 / Esc / 再按同一张 / 按别的牌 / `request_end_turn` / `reset_match` / 状态失效。
+  - **非指向型**（`target_rule == &""`）→ `_begin_card_placing(index, card)`：`aim_state = CARD_PLACE`；
+    幽灵卡（`CARD_WIDGET_SCENE` 实例，挂 `UI/PlacingLayer`）跟鼠标；原槽位压暗；悬停预览静默；
+    棋盘内松手 / 在棋盘内再次点击 → `_confirm_card_placing()` → `play_card(idx)`；
+    棋盘外松手 / 点击 / 右键 / Esc / 再按同一张 → `_cancel_card_placing()`（幽灵卡弹回）。
+  - 两条路最后都汇到同一个入口：`play_card(hand_index, target = null)`。
+  - `_on_hand_card_dropped(index, widget, drop_pos)` 是 C4 抓牌拖拽的旧入口（仍被 `card_probe` 覆盖）；
+    可打出卡按下时已被 `_on_hand_card_pressed` 接管（`cancel_press`），常规 UI 不再走 HandView 自己的拖拽。
+
+### 10.4 结算链（以 `strike` 斩击为例）
 
 1. 玩家按下手牌 → `CARD_TARGET` 子态 → 点合法目标 → `_on_card_target_confirmed(piece)` → 退场 → `play_card(idx, piece)`。
 2. `play_card`：`can_play_card` 门槛 → `_normalize_card_target` → `remove_from_hand` →
