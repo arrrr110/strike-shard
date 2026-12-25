@@ -1,0 +1,84 @@
+design/30-card/CONTRACT.md
+  c36b255719557425 275-346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "5b3617b1233d621e37b5650522a8e0d1b7220bf1",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        },
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 240,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/ui/card_minion_4.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_back_cover.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    },
+    "c36b255719557425": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4db3ccc9-6207-44bf-8ff2-891b0d2c1d84",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 72,
+      "total_deletions": 1,
+      "accepted_lines": 72,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "design/30-card/CONTRACT.md": {
+          "additions": 72,
+          "deletions": 1,
+          "accepted_lines": 72
+        }
+      }
+    }
+  }
+}
