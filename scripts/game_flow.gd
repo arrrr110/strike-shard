@@ -328,7 +328,7 @@ func _ready() -> void:
 	# 效果 / 事件地基（C3）：_begin_match_setup 之前就位
 	_battle_log = BattleLog.new()
 	_presenter = Presenter.new()
-	_presenter.setup(_vfx, _camera)
+	_presenter.setup(_vfx, _camera, Callable(self, &"_piece_of_id"))
 	_effect_resolver = EffectResolver.new()
 	_effect_resolver.setup(Callable(self, &"emit_event"), Callable(self, &"add_owner_pending_damage"),
 			Callable(self, &"_visual_center_of"), Callable(self, &"_piece_of_id"))

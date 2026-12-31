@@ -14,4 +14,4 @@ effect_params = {
 "amount": 15
 }
 target_rule = &"any_piece"
-presentation_key = &""
+presentation_key = &"mend"

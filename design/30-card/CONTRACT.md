@@ -2,6 +2,7 @@
 
 > 模块：`30-card` × `35-skill`（跨模块）｜ 状态：**C3 已实装（2026-12-24）**；35-skill 接缝为**设计储备**
 > 创建：2026-12-24
+> **一页纸速查（表格 + 思维导图）见 [CARD-SKILL-MAP.md](CARD-SKILL-MAP.md)**；
 > 读契约架构从这里入门；实现细节见 [30-card/DESIGN.md](DESIGN.md)、[35-skill/DESIGN.md](../35-skill/DESIGN.md)，
 > 跨模块约定见 [游戏工程架构设计.md](../游戏工程架构设计.md)，术语见 [glossary.md](../00-overview/glossary.md)。
 > 文中标注【未实现】/「设计储备」的是还没写代码的部分。
@@ -78,7 +79,7 @@
 要点：
 - `source_kind`：`collision` / `zoc` / `card` / `generic`；`source_owner` = 发起方 owner。
 - 伤害的三条来源（碰撞 / ZOC / 卡牌）**都走同一个 `damage_intent`**，只是 `source_kind` 不同。
-- `presentation_key` 可选挂在 `damage_intent` / `card_played` 上（当前全部为空键）。
+- `presentation_key` 可选挂在 `damage_intent` / `card_played` 上（2026-12-31 起 `strike` / `mend` / `inspire` 已填并接 `VfxRegistry`；其余空）。
 
 ### 3.3 事件目录是 closed set（`event_registry.gd`）
 
@@ -142,7 +143,7 @@ validate(e) ── 失败 ──▶ push_error + BattleLog.errors 记一条（�
 | `params` | `CardDef.effect_params`（纯数据） |
 | `targets` | 合法目标 id 数组（按 slot 升序；指向型 1 个，非指向型为空） |
 | `ally_ids` / `enemy_ids` | 双方全部棋子 id（按 slot 升序） |
-| `presentation_key` | `CardDef.presentation_key`（当前为空） |
+| `presentation_key` | `CardDef.presentation_key`（`strike` / `mend` / `inspire` 已填，2026-12-31） |
 | `cause` | 上游 `card_played` 事件（接因果链） |
 
 ### 5.3 现有 handler（`scripts/effects/card_effect_handlers.gd`）
@@ -225,18 +226,22 @@ can_play_card → _normalize_card_target（指向型必须合法）
 
 ## 7. 表现契约 `Presenter`
 
-`scripts/effects/presenter.gd`。`setup(vfx, camera)` 注入两个原语执行器；**只读事件**：不改状态、不回查规则；
-`Vfx` / 相机缺席、失效、缺配方 / 缺资产 → **静默跳过**（表现不拦结算）。
+`scripts/effects/presenter.gd`。`setup(vfx, camera, piece_of)` 注入原语执行器 + 棋子 id→节点的查询 Callable；
+**只读事件**：不改状态、不回查规则；`Vfx` / 相机缺席、失效、缺配方 / 缺资产 → **静默跳过**（表现不拦结算）。
 
 | 收到的事件 | 动作 |
 | --- | --- |
 | `cue{key}` | `slash{from,to}` → `Vfx.play_slash`；`explosion{at}` → `Vfx.play_explosion`；`shake{amount}` → `ShakeCamera.shake_for_damage` |
 | `hp_zero_reached` / `pending_routed` | 爆炸 `Vfx.play_explosion(payload.at)`（**只在 0 血 / 进待结算池时播**） |
-| `card_played` | 取 `presentation_key` 查表（当前全部为空键 → 无动作） |
+| `card_played` | 取 `presentation_key` → `_cue`（只认 slash / explosion / shake；卡牌效果动效走 `VfxRegistry`，见下） |
+| `damage_applied` / `hp_healed` / `stat_changed` | 沿 `cause` 链回溯 `card_played.presentation_key` → `VfxRegistry.recipe(key)`：`oneshot` 在 `payload.at` 播 pvfx 特效（`strike` / `mend`）；`attached` 贴 `targets[0]` 棋子（`inspire` 的 `fortify-armor` loop） |
+| `stat_reverted` | 按 `modifier_id` → `Vfx.detach(modifier_id)` 撤掉附着型特效（回合末的 inspire 光环） |
 
 `Vfx` 留作**原语执行器**；`Presenter` 是「事件 → 原语」的唯一桥（旧的 `_play_slash` / `_play_explosion` /
 `_shake_for_damage` 直连已从 `GameFlow` 删除）。卡牌伤害不抖屏（只有碰撞 / ZOC 抖）。
-【未实现】`CueRegistry`（演出键 → 配方表）、卡牌专属演出配方。
+**卡牌效果动效契约**（2026-12-31 第一批实装）：`VfxRegistry.RECIPES`（`presentation_key` → `{event, kind, manifest, scale}`）
++ `Vfx.play_sheet / attach_sheet / detach`（pvfx 网格素材，`Vfx.card_vfx_scale`）；详见 [VFX-CONTRACT.md](../50-presentation/VFX-CONTRACT.md)。
+【未实现】`CueRegistry`（独立的 cue 键配方表）、其余卡牌的动效配方、数字飘字等新原语。
 
 ## 8. 注册表速查（closed set 一览）
 
@@ -245,6 +250,7 @@ can_play_card → _normalize_card_target（指向型必须合法）
 | `EventRegistry` | `event_registry.gd` | 事件类型、类别、`scope`、payload 字段与类型、`CUE_REQUIRED` | 19 种事件 + 3 个演出键 | 改 `CATALOG` + 发事件处 `make()` | 动态注册（不做） |
 | `PropertyRegistry` | `property_registry.gd` | 属性名 / 宿主 / 能否修正 / ops | 4 个属性（仅 `atk` 可修） | 改 `PROPERTIES` | `hp` 等属性的修正语义 |
 | `EffectRegistry` | `effect_registry.gd` | `effect_id → handler` 实例 | 8 个（含 2 个 NoOp） | 写 handler + `setup()` 登记 | — |
+| `VfxRegistry` | `vfx_registry.gd` | `presentation_key → 动效配方`（event / kind / manifest / scale） | 3 条（`strike` / `mend` / `inspire`） | 改 `RECIPES` + 归位 pvfx 素材 | 其余卡按需加；数字飘字原语未做 |
 | `CueRegistry` | — | 演出键 → 配方 | — | — | 【未实现】 |
 | `ContentRegistry` | — | 角色 / 卡 / 技能定义 | — | — | 【未实现】 |
 | `SkillRuntime` / `Watcher` | — | 技能挂载 / 监听器 | — | — | 【未实现】 |
@@ -397,7 +403,7 @@ can_play_card → _normalize_card_target（指向型必须合法）
 - `CueRegistry` / `ContentRegistry`。
 - `collision_fact` / `direction_changed` 等事实事件（碰撞 / ZOC 的 intent `cause = null`）。
 - `hp` 的 `StatModifier`（`PropertyRegistry` 未开放）；`max_hp` / `zoc_radius` 同。
-- 卡牌专属演出配方（`presentation_key` 目前全空键）；bot 出牌；选牌期换牌不事件化。
+- 卡牌专属演出配方：2026-12-31 第一批已接（`strike` / `mend` / `inspire`，见上）；其余 6 张卡（`spark` / `volley` / `insight` / `command` / `crystal` / `fatigue`）待配。bot 出牌；选牌期换牌不事件化。
 - `_last_intent_result` 的同步一次性读约定（没有队列）；旧 `GameFlow` 信号仍并存当派生视图。
 - 角色辉光色号未收成 `GlowPalette` 单源（见 TODO 8）。
 
@@ -409,5 +415,6 @@ can_play_card → _normalize_card_target（指向型必须合法）
 | 新增一种 `effect_id`（复用现有 intent） | `card_effect_handlers.gd` 写 handler + `effect_registry.gd` 登记 | 不改 |
 | 新增一种 intent / result 事件 | `event_registry.gd` 的 `CATALOG`；发事件处 `make()`；需要落地 → `effect_resolver.gd` 加分支；需要表现 → `presenter.gd` | 只在发事件的地方接线 |
 | 新增一种演出键 | 发 `cue` 的 payload / `CUE_REQUIRED` 登记 + `presenter.gd` 的 `_cue` 配方（`CueRegistry` 未做前） | 发 cue 处加字段 |
+| 给卡牌加效果动效 | `.tres` 填 `presentation_key` + `VfxRegistry.RECIPES` 加一条配方（复用已有 key 则不用）+ 素材归位 `data/assets/effects/pvfx/`（`.png` + `.json` manifest） | 不改 |
 | 新增一个属性 / 允许属性修正 | `property_registry.gd` 的 `PROPERTIES` | 不改 |
 | 新增一个技能（将来） | `scripts/skills/` 的 `Skill` 子类 + `SkillRuntime.mount(...)`（**设计储备**） | 接缝见 35-skill/DESIGN §11.3 |

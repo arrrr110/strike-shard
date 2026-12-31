@@ -1,7 +1,8 @@
 extends SceneTree
 
-## 结算特效探针（2026-12-18）：Vfx 节点 / 六款刀光 / 爆炸只在 0 血或进待结算池时放 /
-## 碰撞与 ZOC 接线 / reset 清空。
+## 结算特效探针（2026-12-18；2026-12-31 增卡牌效果动效契约）：
+## Vfx 节点 / 六款刀光 / 爆炸只在 0 血或进待结算池时放 / 碰撞与 ZOC 接线 / reset 清空；
+## 卡牌效果动效契约（VfxRegistry 配方 → Vfx 原语）：strike / mend 一次性、inspire 附着型 loop。
 ##
 ## 直接调规则层入口摆拍（不依赖棋盘摆法），跑法：`bash tools/verify.sh`。
 
@@ -10,6 +11,8 @@ const MAIN := "res://sences/main.tscn"
 var _scene: Node = null
 var _flow: Node = null
 var _vfx: Node = null
+var _cs: Variant = null
+var _pool: CardPool = null
 var _fails: Array[String] = []
 var _f := 0
 var _ran := false
@@ -176,6 +179,114 @@ func _run() -> void:
 	_check(int(_vfx.call("live_count")) > 0, "重置前确实有特效在播")
 	_flow.reset_match()
 	_check(int(_vfx.call("live_count")) == 0, "reset_match() 清空特效")
+
+	_run_card_vfx()
+
+
+## 卡牌效果动效契约（C3 收口项 2026-12-31）：presentation_key → VfxRegistry 配方 → Vfx 原语。
+##   strike → damage_applied → 一次性 pvfx 特效（落在 payload.at）
+##   mend → hp_healed → 一次性 pvfx 特效（满血无 hp_healed → 不出）
+##   inspire → stat_changed → 附着型 loop，跟棋子走；stat_reverted（回合结束）→ 消失
+func _run_card_vfx() -> void:
+	_cs = _flow.get("_card_system")
+	_pool = load("res://data/card_pool.tres")
+	print("\n-- 卡牌效果动效契约：配方表 --")
+	_check(not VfxRegistry.recipe(&"strike").is_empty(), "VfxRegistry：strike 配方已登记")
+	_check(not VfxRegistry.recipe(&"mend").is_empty(), "VfxRegistry：mend 配方已登记")
+	_check(not VfxRegistry.recipe(&"inspire").is_empty(), "VfxRegistry：inspire 配方已登记")
+	_check(VfxRegistry.recipe(&"nope").is_empty(), "VfxRegistry：未登记 key → 空配方（静默跳过）")
+	var spec: Dictionary = VfxRegistry.load_sheet("res://data/assets/effects/pvfx/dual-claw-rend.json")
+	_check(not spec.is_empty() and int(spec.get("frames", 0)) == 10
+			and int(spec.get("cols", 0)) == 8 and int(round(float(spec.get("fps", 0.0)))) == 15,
+			"load_sheet：dual-claw-rend = 10 帧 / 8 列 / ≈15fps（65ms/帧）")
+
+	print("\n-- strike：damage_applied → 一次性特效（pvfx dual-claw-rend） --")
+	_fresh_card_turn()
+	var foe0: RigidBody2D = _pieces_by_side()[1][0]
+	foe0.hp = 70
+	_force_hand([&"strike"])
+	_flow.play_card(0, foe0)
+	var sp: Sprite2D = _live_sprite_by_tex("pvfx/dual-claw-rend.png")
+	_check(sp != null and sp.hframes == 8 and sp.vframes == 2, "strike：8 列网格特效（10 帧 → 8×2）")
+	_check(sp != null and sp.position.distance_to(foe0.visual_center()) < 0.01,
+			"strike：特效落在目标视觉中心（payload.at）")
+	_check(int(_vfx.call("live_count")) == 1, "strike：Vfx 里 1 条在播")
+	_vfx.call("_process", 100.0)
+	_check(int(_vfx.call("live_count")) == 0, "strike：播完自动回收")
+
+	print("\n-- mend：hp_healed → 一次性特效（pvfx pickup-magnet-burst）；满血不出 --")
+	_fresh_card_turn()
+	var ally0: RigidBody2D = _pieces_by_side()[0][0]
+	ally0.hp = 1
+	_force_hand([&"mend"])
+	_flow.play_card(0, ally0)
+	sp = _live_sprite_by_tex("pvfx/pickup-magnet-burst.png")
+	_check(sp != null and sp.position.distance_to(ally0.visual_center()) < 0.01,
+			"mend：hp_healed → 特效落在目标视觉中心")
+	_check(int(_vfx.call("live_count")) == 1, "mend：Vfx 里 1 条在播")
+	_vfx.call("_process", 100.0)
+	_fresh_card_turn()
+	ally0 = _pieces_by_side()[0][0]
+	ally0.hp = ally0.max_hp
+	_force_hand([&"mend"])
+	_flow.play_card(0, ally0)
+	_check(int(_vfx.call("live_count")) == 0, "mend 满血（无 hp_healed）→ 不出特效")
+
+	print("\n-- inspire：stat_changed → 附着型 loop（pvfx fortify-armor），随棋子 / 回合末消失 --")
+	_fresh_card_turn()
+	ally0 = _pieces_by_side()[0][0]
+	_force_hand([&"inspire"])
+	_flow.play_card(0, ally0)
+	sp = _live_sprite_by_tex("pvfx/fortify-armor.png")
+	var insp_off: Vector2 = VfxRegistry.recipe(&"inspire").get("offset", Vector2.ZERO)
+	_check(sp != null and int(_vfx.call("attached_count")) == 1, "inspire：附着型循环特效 1 条")
+	_check(sp != null and sp.hframes == 8 and sp.vframes == 2, "inspire：8 列网格（16 帧 → 8×2）")
+	_check(sp != null and sp.position.distance_to(ally0.visual_center() + insp_off) < 0.01,
+			"inspire：贴在目标视觉中心 + 配方 offset（下移 %s）" % str(insp_off))
+	if sp != null:
+		_check(sp.offset.is_equal_approx(Vector2(0.0, -18.0)),
+				"inspire：pivot(32,50) 对齐（sprite.offset = size/2 − pivot = (0,-18)）")
+		ally0.global_position += Vector2(24.0, -12.0)
+		_vfx.call("_process", 0.016)
+		_check(sp.position.distance_to(ally0.visual_center() + insp_off) < 0.01,
+				"inspire：附着特效跟着棋子走（每帧刷新位置）")
+	_flow.call("_end_turn", 0)
+	_check(int(_vfx.call("attached_count")) == 0 and int(_vfx.call("live_count")) == 0,
+			"回合结束（turn_ended → expire → stat_reverted）→ 附着特效消失")
+	_fresh_card_turn()
+	ally0 = _pieces_by_side()[0][0]
+	_force_hand([&"inspire"])
+	_flow.play_card(0, ally0)
+	_check(int(_vfx.call("attached_count")) == 1, "（准备）附着特效在播")
+	_flow.reset_match()
+	_check(int(_vfx.call("live_count")) == 0, "reset_match() 清掉附着特效")
+
+
+func _fresh_card_turn() -> void:
+	_flow.reset_match()
+	_flow.call("debug_skip_mulligan", 0)
+	_flow.set("phase", 1) # PLAYER_TURN
+	_flow.call("_enter", 1, 0)
+	_flow.mana[0] = 10
+	_clear()
+
+
+func _force_hand(ids: Array) -> void:
+	var cards: Array = []
+	for id in ids:
+		cards.append(_pool.get_by_id(StringName(id)))
+	_cs.hand[0] = cards
+	_flow.call("_refresh_card_ui")
+
+
+func _live_sprite_by_tex(suffix: String) -> Sprite2D:
+	for c in _vfx.get_children():
+		var s := c as Sprite2D
+		if s == null or s.is_queued_for_deletion():
+			continue
+		if s.texture != null and String(s.texture.resource_path).ends_with(suffix):
+			return s
+	return null
 
 
 func _clear() -> void:

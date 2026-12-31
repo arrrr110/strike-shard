@@ -189,6 +189,18 @@
      - **TODO 8 的色号收口仍未做**：目标选择用了 `PieceVisual.Glow.TARGET / SELECTED`，颜色仍来自 `player.gd` 的
        `glow_color_*` 导出（未收成 `GlowPalette` 单源）；等角色美术定稿时一起收。
 
+10. **C3 动效契约第一批对账（2026-12-31）**
+   - **新增中间产物**：`scripts/effects/vfx_registry.gd`（`VfxRegistry.RECIPES` + `load_sheet`）、
+     `Vfx.play_sheet / attach_sheet / detach`（`_live` 条目扩展 cols/loop/follow/key）、
+     `Presenter._present_card_result / _card_key_of / _detach_card_effect`（+ 注入 `_piece_of` Callable）、
+     `data/assets/effects/pvfx/` 3 组素材（pvfx Foundry，CC0）。**都是 C3 卡牌效果动效逼出来的**。
+   - **新债 / 注意点**：
+     - 卡牌 key 目前靠 **`cause` 链回溯** `card_played.presentation_key`（`_card_key_of` 走 ≤8 步）——
+       没给 `stat_changed` 补 `at`、没给 `card_played` 补 `targets_at`；若要「按目标播」再补快照。
+     - 动效配方里的 `scale` / `offset` 是占位（等用户编辑器实测）；`Vfx.card_vfx_scale` 是全局旋钮。
+     - 只有 3 张卡有配方（strike/mend/inspire）；其余 6 张 `presentation_key` 仍为 `""` → 静默无演出。
+     - 第 4 张卡若加「数字飘字」原语，是新原语类型（`Vfx` 里现在只有序列帧 Sprite2D）。
+
 ## 「游戏性调试」
 
 操作逻辑、美术资产、数值、动画和特效、音乐音效、UI优化

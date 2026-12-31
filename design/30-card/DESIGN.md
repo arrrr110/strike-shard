@@ -1,6 +1,6 @@
 # 卡片机制 技术方案
 
-> 模块：`30-card` ｜ 状态：**C3 已实装（2026-12-24）** ｜ 创建：2026-12-24
+> 模块：`30-card` ｜ 状态：**C3 机制已实装（2026-12-24）；C3 收口项「卡牌效果动效契约」第一批已实装（2026-12-31：strike/mend 一次性 + inspire 附着型；见 [VFX-CONTRACT.md](../50-presentation/VFX-CONTRACT.md)）** ｜ 创建：2026-12-24
 > 需求见 [PRD.md](PRD.md) ｜ 规划见 [PLAN.md](PLAN.md) ｜ **契约架构总览见 [CONTRACT.md](CONTRACT.md)** ｜ 跨模块约定见 [游戏工程架构设计](../游戏工程架构设计.md)
 >
 > **已实现（C3 第一批 2026-12-24）**：`GameEvent` / `EventRegistry` / `emit_event` 单出口 /
@@ -199,6 +199,11 @@
   手牌区松手粘滞 + 再次点击执行 / 棋盘外松手弹回 / 右键·Esc·再按同一张·棋盘外点击·`request_end_turn`·状态失效取消）。
 
 ## 7. 明确不做 / 备注
+
+- **卡牌效果动效（`presentation_key` / 动效契约）**：2026-12-24 时记作「明确不做」；**2026-12-30 修订**为用户定性——
+  动效是卡牌机制的组件，**C3 真正完成 = 动效契约实装**。**2026-12-31 第一批已实装**：`VfxRegistry`（`strike` / `mend` / `inspire`）
+  + `Vfx.play_sheet / attach_sheet / detach` + `Presenter` 按 `cause` 链查 `presentation_key`；
+  详见 [VFX-CONTRACT.md](../50-presentation/VFX-CONTRACT.md) §6；其余 6 张卡的动效待配。
 
 - 选牌期换牌不产生 `card_drawn` / `card_discarded` 事件。
 - 旧 `GameFlow` 信号仍在发（未删）；事件与信号并存，信号当派生视图。

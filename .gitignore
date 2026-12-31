@@ -29,3 +29,10 @@ tmp/
 # 只用于看构图/配色/描边/材质，不能当游戏资产用。
 reference/
 reference.zip
+
+
+# 原始素材库 / 暂存区里的超大素材包 —— 不进仓库（运行时只用 data/ 里归位过的素材）。
+# 2026-12-31：新素材包曾把暂存顶到 10000 文件，commit 失败。
+dodge_the_creeps_2d_assets/pvfx-foundry-thirteen-spritesheets/
+dodge_the_creeps_2d_assets/Pixel Holy Spell Effect 32x32 Pack 3/
+dodge_the_creeps_2d_assets/Arrow Pack 1.0/

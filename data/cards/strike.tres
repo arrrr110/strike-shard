@@ -14,4 +14,4 @@ effect_params = {
 "amount": 10
 }
 target_rule = &"any_piece"
-presentation_key = &""
+presentation_key = &"strike"

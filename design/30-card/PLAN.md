@@ -1,6 +1,6 @@
 # 卡牌系统 开发计划
 
-> 模块：`30-card` ｜ 状态：**C3 已实装（2026-12-24）：效果/事件地基 + 7 张卡效果 + 指向型目标选择（虚线滑动指示线）+ 非指向型「置入棋盘」摆放** ｜ 创建/最近修订：2026-12-24
+> 模块：`30-card` ｜ 状态：**C3 机制已实装（2026-12-24）：效果/事件地基 + 7 张卡效果 + 指向型目标选择 + 非指向型「置入棋盘」摆放；C3 收口项「卡牌效果动效契约」第一批已实装（2026-12-31：strike/mend 一次性 + inspire 附着型），其余卡待配** ｜ 创建/最近修订：2026-12-31
 > 需求见 [PRD.md](PRD.md) ｜ 工程约定见 [游戏工程架构设计](../游戏工程架构设计.md)（设计储备）
 > 技能语义见 [35-skill](../35-skill/PRD.md)（本期不接）
 >
@@ -303,6 +303,14 @@ UI (CanvasLayer)
 
 - [x] **选中期间悬停预览静默（2026-12-24 第四批）**：进入选目标 / 摆放 → `HandView.set_hover_preview_suppressed(true)`
       → 全部手牌（含已选中的）悬停不放大预览，退出选中恢复；`targeting_probe.gd` 断言更新；蓝光规则照旧。
+- [ ] **卡牌效果动效契约（C3 收口项，2026-12-30 定性）**：动效是卡牌机制的组件，**动效契约落地后 C3 才算真正完成**
+      （此前 2026-12-24 的「C3 完成」改记为「C3 机制完成」）。见 [VFX-CONTRACT.md](../50-presentation/VFX-CONTRACT.md)：
+      - [x] **第一批（2026-12-31）**：`VfxRegistry` 配方表（`strike` / `mend` / `inspire`）+ `Presenter` 按 `cause` 链查
+        `presentation_key` + `Vfx.play_sheet / attach_sheet / detach`（pvfx 网格素材，`Vfx.card_vfx_scale`）；
+        **strike/mend 一次性、inspire 附着型 loop（回合末 `stat_reverted` 消失）**；素材归位
+        `data/assets/effects/pvfx/` 并登记 `data/README.md`；`vfx_probe.gd` 扩 `_run_card_vfx()`。
+      - [ ] 其余 6 张卡（`spark` / `volley` / `insight` / `command` / `crystal` / `fatigue`）的动效配方与素材（待定）；
+        「数字飘字」等新原语未做。
 
 ---
 
@@ -366,3 +374,5 @@ UI (CanvasLayer)
 | 2026-12-24（二） | **C3 第二批落地（C3 完成）**：指向型目标选择 —— `TurnController` 加 `AimState.CARD_TARGET` 子态；点手牌指向型卡进入（合法目标红 / 当前目标黄 / 手牌黄光）；左键确认，右键 / Esc / 再点同一张 / 点别的牌 / `request_end_turn` / 状态失效 → 取消不扣费；拖牌落到合法目标 = 出牌、落空 = 归还；新增 **`TargetingLine` 虚线滑动指示线**（`UI/Targeting`）；新增 `targeting_probe.gd` | 用户实测群体伤害 / ZOC×2 没问题，要求继续；「指向型技能的效果可以采用虚线带滑动效果」 |
 | 2026-12-24（三） | **目标选择修订 + 非指向型「置入棋盘」摆放**：按下即进入 / 预览消失 / 仅悬停黄光 / 指示线从卡牌中心；`any_piece`（strike·spark·mend 可指敌我）；非指向型卡按下拿起幽灵卡（`CARD_PLACE` 子态、`UI/PlacingLayer`、原槽位压暗）→ 棋盘内松手或再次点击 = 执行，别处松手 / 点击 / 右键·Esc = 弹回；`targeting_probe.gd` 增 `_run_placing` | 用户实测反馈：指向箭头缺失、伤害 / 治疗可指敌我；「全局卡牌不设虚线指示，而是将卡牌置入棋盘内松手（再次点击或松开鼠标）才视作执行，其他地方松手卡牌弹回卡牌区原位」 |
 | 2026-12-24（四） | **选中期间悬停预览静默**：`HandView.set_hover_preview_suppressed` / `CardWidget.hover_preview_suppressed`；进入选目标 / 摆放时全部手牌不进预览卡牌状态（并收掉现有预览），退出选中（取消 / 确认 / 状态失效）恢复；重建手牌时自动补；水晶蓝光照旧；`targeting_probe.gd` 断言更新 | 用户：「当玩家选中了卡牌时，所有预览卡牌效果都不起效」；「指向和非指向卡牌在选中状态下，依然会让其他卡牌进入预览卡牌状态」 |
+| 2026-12-30 | **C3 定性修订**：卡牌效果动效（动效契约）是卡牌机制的组件 → C3 真正完成 = 动效契约实装；草案见 [50-presentation/VFX-CONTRACT.md](../50-presentation/VFX-CONTRACT.md)；等用户收集临时动效素材后开工 | 用户：「动效作为卡牌机制的组件，我们需要完成后才能真正实现 C3。待我收集完临时用动效素材，我们继续」 |
+| 2026-12-31 | **C3 动效契约第一批实装**：`VfxRegistry`（strike/mend/inspire 配方，pvfx manifest 驱动）+ `Presenter` 卡牌 result 事件查配方 + `Vfx.play_sheet / attach_sheet / detach` + `card_vfx_scale` + 3 组 pvfx 素材归位（`data/assets/effects/pvfx/`）+ `vfx_probe` 扩 `_run_card_vfx()` | 用户选定素材：mend→`bullets/pickup-magnet-burst`、strike→`melee/dual-claw-rend`、inspire→`status/fortify-armor`（持续到回合末消失） |

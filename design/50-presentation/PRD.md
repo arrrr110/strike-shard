@@ -1,7 +1,8 @@
 # 表现与动效 产品需求文档
 
-> 模块：`50-presentation` ｜ 状态：编写中 ｜ 最近修订：2026-12-23
+> 模块：`50-presentation` ｜ 状态：编写中 ｜ 最近修订：2026-12-31
 > 专题文档：[屏幕抖动](screen-shake.md)（已实现）、[标准型辉光](glow.md)（已实现）、
+> [**卡牌效果动效契约**](VFX-CONTRACT.md)（**第一批已实装 2026-12-31**——C3 收口项：strike/mend 一次性 + inspire 附着型）、
 > [棋盘元素与数字可读性](board-and-numbers.md)（设计）、
 > [表现时间线与标记](timeline-and-markers.md)（未实现）
 
@@ -11,8 +12,10 @@
   数字样式（`data/assets/icons/stat_number_label_settings.tres`，见 `20-character`）；
   角色辉光 / 悬停 / y 层级（`scripts/piece_visual.gd`，见 `20-character/DESIGN.md` §11）；
   **标准型辉光**（主动技圆形 / 卡牌圆角矩形 / 水晶菱形，`ShapeGlow` + `GlowPalette`，见 [glow.md](glow.md)）。
+- **已实现（2026-12-31 新增）**：**卡牌效果动效契约第一批**（`VfxRegistry` 配方表 + `Vfx.play_sheet / attach_sheet / detach`
+  + pvfx 网格素材；`strike` / `mend` 一次性、`inspire` 附着型 loop），见 [VFX-CONTRACT.md](VFX-CONTRACT.md)。
 - **未实现**：表现时间线（`Presenter` / `GameEvent` / 标记）、伤害飘字、受击闪白、
-  0 血蒙版、伤害分档。
+  0 血蒙版、伤害分档；其余 6 张卡的动效配方与素材。
 
 ## 结算特效（2026-12-18 已落地）
 

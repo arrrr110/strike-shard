@@ -14,4 +14,4 @@ effect_params = {
 "amount": 5
 }
 target_rule = &"ally_piece"
-presentation_key = &""
+presentation_key = &"inspire"
