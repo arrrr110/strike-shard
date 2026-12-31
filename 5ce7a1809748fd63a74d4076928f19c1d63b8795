@@ -1,0 +1,250 @@
+scripts/effects/vfx_registry.gd.uid
+  c36b255719557425 1
+scripts/effects/vfx_registry.gd
+  c36b255719557425 1-29,31-84
+data/assets/effects/pvfx/dual-claw-rend.png.import
+  c36b255719557425 1-40
+data/assets/effects/pvfx/fortify-armor.png.import
+  c36b255719557425 1-40
+scripts/effects/presenter.gd
+  c36b255719557425 9-14,18-19,22,25,42-45,48-98,110
+scripts/vfx.gd
+  c36b255719557425 4-6,8-13,16,47-54,82-134,150-157,160-162,167-174,181-184,189-194,197-209,218-221,224-232,234-235,237-244
+design/30-card/DESIGN.md
+  c36b255719557425 3,203-206
+design/30-card/PRD.md
+  c36b255719557425 229-230
+data/assets/effects/pvfx/dual-claw-rend.json
+  c36b255719557425 1-343
+tools/probe/vfx_probe.gd
+  c36b255719557425 3-5,14-15,183-289
+.gitignore
+  c36b255719557425 31-38
+design/TODO.md
+  c36b255719557425 192-203
+data/cards/strike.tres
+  c36b255719557425 17
+design/50-presentation/PRD.md
+  c36b255719557425 3,5,15-16,18
+data/assets/effects/pvfx/fortify-armor.json
+  c36b255719557425 1-540
+design/30-card/CARD-SKILL-MAP.md
+  c36b255719557425 1-196
+design/30-card/PLAN.md
+  c36b255719557425 3,306-313,377-378
+data/assets/effects/pvfx/pickup-magnet-burst.json
+  c36b255719557425 1-407
+data/cards/mend.tres
+  c36b255719557425 17
+design/30-card/CONTRACT.md
+  c36b255719557425 5,82,146,229-230,236-238,242-244,253,406,418
+scripts/game_flow.gd
+  c36b255719557425 331
+design/README.md
+  c36b255719557425 14
+data/cards/inspire.tres
+  c36b255719557425 17
+data/assets/effects/pvfx/pickup-magnet-burst.png.import
+  c36b255719557425 1-40
+design/50-presentation/VFX-CONTRACT.md
+  c36b255719557425 1-147
+data/README.md
+  c36b255719557425 21,35,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.2.8-ntes.9",
+  "base_commit_sha": "5ce7a1809748fd63a74d4076928f19c1d63b8795",
+  "prompts": {
+    "41bfb14b36cd4bde": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdaa2a6d-4daf-43cc-a02b-64fee5a88498",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/fonts/BelweGotisch-VGRB.ttf.import": {
+          "accepted_lines": 36
+        },
+        "data/assets/crossbow/crossbow_parts.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    },
+    "b7df842ae042c43f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c7e1eed-f592-4406-9c6e-437995c5d7c2",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 240,
+      "overriden_lines": 0,
+      "per_file_stats": {
+        "data/assets/ui/card_minion_4.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_9slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_back_cover.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/button_blue_3slides.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/card_face_placeholder.png.import": {
+          "accepted_lines": 40
+        },
+        "data/assets/ui/banner_carved_3slides.png.import": {
+          "accepted_lines": 40
+        }
+      }
+    },
+    "c36b255719557425": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4db3ccc9-6207-44bf-8ff2-891b0d2c1d84",
+        "model": "deepseek-flash"
+      },
+      "human_author": "aorui",
+      "messages": [],
+      "total_additions": 2261,
+      "total_deletions": 77,
+      "accepted_lines": 2223,
+      "overriden_lines": 1,
+      "per_file_stats": {
+        "data/assets/effects/pvfx/fortify-armor.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "tools/probe/vfx_probe.gd": {
+          "additions": 118,
+          "deletions": 7,
+          "accepted_lines": 113
+        },
+        ".gitignore": {
+          "additions": 8,
+          "deletions": 1,
+          "accepted_lines": 8
+        },
+        "design/50-presentation/VFX-CONTRACT.md": {
+          "additions": 160,
+          "deletions": 13,
+          "accepted_lines": 147
+        },
+        "scripts/game_flow.gd": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "data/assets/effects/pvfx/dual-claw-rend.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "design/README.md": {
+          "additions": 3,
+          "deletions": 3,
+          "accepted_lines": 1
+        },
+        "design/30-card/CARD-SKILL-MAP.md": {
+          "additions": 198,
+          "deletions": 2,
+          "accepted_lines": 196
+        },
+        "data/README.md": {
+          "additions": 3,
+          "accepted_lines": 3
+        },
+        "scripts/effects/vfx_registry.gd": {
+          "additions": 86,
+          "deletions": 2,
+          "accepted_lines": 83,
+          "overriden_lines": 1
+        },
+        "data/assets/effects/pvfx/fortify-armor.json": {
+          "additions": 540,
+          "accepted_lines": 540
+        },
+        "data/assets/effects/pvfx/dual-claw-rend.json": {
+          "additions": 343,
+          "accepted_lines": 343
+        },
+        "data/cards/strike.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "data/cards/inspire.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/effects/vfx_registry.gd.uid": {
+          "additions": 1,
+          "accepted_lines": 1
+        },
+        "design/30-card/CONTRACT.md": {
+          "additions": 16,
+          "deletions": 9,
+          "accepted_lines": 14
+        },
+        "design/50-presentation/PRD.md": {
+          "additions": 8,
+          "deletions": 5,
+          "accepted_lines": 5
+        },
+        "design/TODO.md": {
+          "additions": 12,
+          "accepted_lines": 12
+        },
+        "data/assets/effects/pvfx/pickup-magnet-burst.png.import": {
+          "additions": 40,
+          "accepted_lines": 40
+        },
+        "scripts/effects/presenter.gd": {
+          "additions": 70,
+          "deletions": 4,
+          "accepted_lines": 68
+        },
+        "data/cards/mend.tres": {
+          "additions": 1,
+          "deletions": 1,
+          "accepted_lines": 1
+        },
+        "scripts/vfx.gd": {
+          "additions": 139,
+          "deletions": 19,
+          "accepted_lines": 139
+        },
+        "design/30-card/PLAN.md": {
+          "additions": 15,
+          "deletions": 5,
+          "accepted_lines": 11
+        },
+        "design/30-card/DESIGN.md": {
+          "additions": 8,
+          "deletions": 3,
+          "accepted_lines": 6
+        },
+        "data/assets/effects/pvfx/pickup-magnet-burst.json": {
+          "additions": 407,
+          "accepted_lines": 407
+        },
+        "design/30-card/PRD.md": {
+          "additions": 2,
+          "accepted_lines": 2
+        }
+      }
+    }
+  }
+}
